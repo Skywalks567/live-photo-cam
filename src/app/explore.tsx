@@ -1,180 +1,342 @@
 import { Image } from 'expo-image';
-import { SymbolView } from 'expo-symbols';
-import { Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFocusEffect } from 'expo-router';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import { useCallback, useState } from 'react';
+import {
+  Alert,
+  Dimensions,
+  FlatList,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ExternalLink } from '@/components/external-link';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Collapsible } from '@/components/ui/collapsible';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import {
+  type LivePhotoRecord,
+  deleteLivePhoto,
+  listLivePhotos,
+} from '@/services/livePhotoStorage';
 
-export default function TabTwoScreen() {
-  const safeAreaInsets = useSafeAreaInsets();
-  const insets = {
-    ...safeAreaInsets,
-    bottom: safeAreaInsets.bottom + BottomTabInset + Spacing.three,
-  };
-  const theme = useTheme();
+const NUM_COLUMNS = 3;
+const GRID_GAP = 2;
+const ITEM_SIZE =
+  (Dimensions.get('window').width - GRID_GAP * (NUM_COLUMNS - 1)) / NUM_COLUMNS;
 
-  const contentPlatformStyle = Platform.select({
-    android: {
-      paddingTop: insets.top,
-      paddingLeft: insets.left,
-      paddingRight: insets.right,
-      paddingBottom: insets.bottom,
-    },
-    web: {
-      paddingTop: Spacing.six,
-      paddingBottom: Spacing.four,
-    },
+function LivePhotoViewerModal({
+  item,
+  onClose,
+  onDelete,
+}: {
+  item: LivePhotoRecord | null;
+  onClose: () => void;
+  onDelete: (id: number) => void;
+}) {
+  const [isPlayingLive, setIsPlayingLive] = useState(false);
+
+  const player = useVideoPlayer(item?.videoUri ?? null, (videoPlayer) => {
+    videoPlayer.loop = true;
   });
 
+  const startLivePlayback = () => {
+    if (!item) return;
+    setIsPlayingLive(true);
+    player.currentTime = 0;
+    player.play();
+  };
+
+  const stopLivePlayback = () => {
+    setIsPlayingLive(false);
+    player.pause();
+    player.currentTime = 0;
+  };
+
+  const handleDelete = () => {
+    if (!item) return;
+    Alert.alert('Hapus Live Photo?', 'Foto akan dihapus dari galeri aplikasi.', [
+      { text: 'Batal', style: 'cancel' },
+      {
+        text: 'Hapus',
+        style: 'destructive',
+        onPress: () => {
+          stopLivePlayback();
+          onDelete(item.id);
+        },
+      },
+    ]);
+  };
+
   return (
-    <ScrollView
-      style={[styles.scrollView, { backgroundColor: theme.background }]}
-      contentInset={insets}
-      contentContainerStyle={[styles.contentContainer, contentPlatformStyle]}>
-      <ThemedView style={styles.container}>
-        <ThemedView style={styles.titleContainer}>
-          <ThemedText type="subtitle">Explore</ThemedText>
-          <ThemedText style={styles.centerText} themeColor="textSecondary">
-            This starter app includes example{'\n'}code to help you get started.
-          </ThemedText>
+    <Modal
+      visible={Boolean(item)}
+      animationType="fade"
+      transparent={false}
+      onRequestClose={() => {
+        stopLivePlayback();
+        onClose();
+      }}>
+      <SafeAreaView style={styles.modalContainer}>
+        <View style={styles.modalHeader}>
+          <Pressable
+            style={styles.modalButton}
+            onPress={() => {
+              stopLivePlayback();
+              onClose();
+            }}>
+            <Text style={styles.modalButtonText}>Tutup</Text>
+          </Pressable>
 
-          <ExternalLink href="https://docs.expo.dev" asChild>
-            <Pressable style={({ pressed }) => pressed && styles.pressed}>
-              <ThemedView type="backgroundElement" style={styles.linkButton}>
-                <ThemedText type="link">Expo documentation</ThemedText>
-                <SymbolView
-                  tintColor={theme.text}
-                  name={{ ios: 'arrow.up.right.square', android: 'link', web: 'link' }}
-                  size={12}
-                />
-              </ThemedView>
-            </Pressable>
-          </ExternalLink>
-        </ThemedView>
+          <View style={[styles.livePill, isPlayingLive && styles.livePillActive]}>
+            <Text style={styles.livePillText}>
+              {isPlayingLive ? 'MEMUTAR LIVE' : 'TAHAN UNTUK PUTAR'}
+            </Text>
+          </View>
 
-        <ThemedView style={styles.sectionsWrapper}>
-          <Collapsible title="File-based routing">
-            <ThemedText type="small">
-              This app has two screens: <ThemedText type="code">src/app/index.tsx</ThemedText> and{' '}
-              <ThemedText type="code">src/app/explore.tsx</ThemedText>
-            </ThemedText>
-            <ThemedText type="small">
-              The layout file in <ThemedText type="code">src/app/_layout.tsx</ThemedText> sets up
-              the tab navigator.
-            </ThemedText>
-            <ExternalLink href="https://docs.expo.dev/router/introduction">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
+          <Pressable style={styles.modalButton} onPress={handleDelete}>
+            <Text style={[styles.modalButtonText, styles.deleteText]}>Hapus</Text>
+          </Pressable>
+        </View>
 
-          <Collapsible title="Android, iOS, and web support">
-            <ThemedView type="backgroundElement" style={styles.collapsibleContent}>
-              <ThemedText type="small">
-                You can open this project on Android, iOS, and the web. To open the web version,
-                press <ThemedText type="smallBold">w</ThemedText> in the terminal running this
-                project.
-              </ThemedText>
+        <Pressable
+          style={styles.viewerStage}
+          onPressIn={startLivePlayback}
+          onPressOut={stopLivePlayback}>
+          {item ? (
+            <>
               <Image
-                source={require('@/assets/images/tutorial-web.png')}
-                style={styles.imageTutorial}
+                source={{ uri: item.motionPhotoUri }}
+                style={styles.viewerMedia}
+                contentFit="contain"
               />
-            </ThemedView>
-          </Collapsible>
+              <VideoView
+                player={player}
+                style={[
+                  styles.viewerMedia,
+                  styles.videoOverlay,
+                  !isPlayingLive && styles.hiddenVideo,
+                ]}
+                contentFit="contain"
+                nativeControls={false}
+              />
+            </>
+          ) : null}
+        </Pressable>
 
-          <Collapsible title="Images">
-            <ThemedText type="small">
-              For static images, you can use the <ThemedText type="code">@2x</ThemedText> and{' '}
-              <ThemedText type="code">@3x</ThemedText> suffixes to provide files for different
-              screen densities.
-            </ThemedText>
-            <Image source={require('@/assets/images/react-logo.png')} style={styles.imageReact} />
-            <ExternalLink href="https://reactnative.dev/docs/images">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
+        <View style={styles.modalFooter}>
+          <Text style={styles.footerHint}>
+            Tahan layar untuk memutar Live Photo. File .jpg sudah tersimpan di
+            galeri HP dan siap dikirim lewat WhatsApp.
+          </Text>
+        </View>
+      </SafeAreaView>
+    </Modal>
+  );
+}
 
-          <Collapsible title="Light and dark mode components">
-            <ThemedText type="small">
-              This template has light and dark mode support. The{' '}
-              <ThemedText type="code">useColorScheme()</ThemedText> hook lets you inspect what the
-              user&apos;s current color scheme is, and so you can adjust UI colors accordingly.
-            </ThemedText>
-            <ExternalLink href="https://docs.expo.dev/develop/user-interface/color-themes/">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
+export default function GalleryScreen() {
+  const [photos, setPhotos] = useState<LivePhotoRecord[]>([]);
+  const [selected, setSelected] = useState<LivePhotoRecord | null>(null);
 
-          <Collapsible title="Animations">
-            <ThemedText type="small">
-              This template includes an example of an animated component. The{' '}
-              <ThemedText type="code">src/components/ui/collapsible.tsx</ThemedText> component uses
-              the powerful <ThemedText type="code">react-native-reanimated</ThemedText> library to
-              animate opening this hint.
-            </ThemedText>
-          </Collapsible>
-        </ThemedView>
-        {Platform.OS === 'web' && <WebBadge />}
-      </ThemedView>
-    </ScrollView>
+  const loadPhotos = useCallback(() => {
+    setPhotos(listLivePhotos());
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadPhotos();
+    }, [loadPhotos])
+  );
+
+  const handleDelete = (id: number) => {
+    deleteLivePhoto(id);
+    setSelected(null);
+    loadPhotos();
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <View style={styles.header}>
+        <Text style={styles.headerTitle}>Galeri Live Photo</Text>
+        <Text style={styles.headerCount}>{photos.length} item</Text>
+      </View>
+
+      {photos.length === 0 ? (
+        <View style={styles.emptyState}>
+          <Text style={styles.emptyTitle}>Belum Ada Live Photo</Text>
+          <Text style={styles.emptySubtitle}>
+            Buka tab Kamera dan tekan tombol shutter untuk merekam Live Photo
+            pertamamu.
+          </Text>
+        </View>
+      ) : (
+        <FlatList
+          data={photos}
+          keyExtractor={(item) => String(item.id)}
+          numColumns={NUM_COLUMNS}
+          columnWrapperStyle={styles.gridRow}
+          contentContainerStyle={styles.gridContent}
+          renderItem={({ item }) => (
+            <Pressable
+              style={styles.gridItem}
+              onPress={() => setSelected(item)}>
+              <Image
+                source={{ uri: item.motionPhotoUri }}
+                style={styles.gridImage}
+                contentFit="cover"
+              />
+              <View style={styles.gridBadge}>
+                <Text style={styles.gridBadgeText}>LIVE</Text>
+              </View>
+            </Pressable>
+          )}
+        />
+      )}
+
+      <LivePhotoViewerModal
+        item={selected}
+        onClose={() => setSelected(null)}
+        onDelete={handleDelete}
+      />
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  scrollView: {
-    flex: 1,
-  },
-  contentContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-  },
   container: {
-    maxWidth: MaxContentWidth,
-    flexGrow: 1,
+    flex: 1,
+    backgroundColor: '#09090b',
   },
-  titleContainer: {
-    gap: Spacing.three,
-    alignItems: 'center',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.six,
-  },
-  centerText: {
-    textAlign: 'center',
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  linkButton: {
+  header: {
     flexDirection: 'row',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#27272a',
+  },
+  headerTitle: {
+    color: '#ffffff',
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  headerCount: {
+    color: '#a1a1aa',
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  emptyState: {
+    flex: 1,
+    alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.one,
-    alignItems: 'center',
+    paddingHorizontal: 32,
+    gap: 10,
   },
-  sectionsWrapper: {
-    gap: Spacing.five,
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.three,
+  emptyTitle: {
+    color: '#ffffff',
+    fontSize: 18,
+    fontWeight: '700',
   },
-  collapsibleContent: {
-    alignItems: 'center',
+  emptySubtitle: {
+    color: '#a1a1aa',
+    fontSize: 14,
+    textAlign: 'center',
+    lineHeight: 20,
   },
-  imageTutorial: {
+  gridContent: {
+    paddingBottom: 96,
+  },
+  gridRow: {
+    gap: GRID_GAP,
+    marginBottom: GRID_GAP,
+  },
+  gridItem: {
+    width: ITEM_SIZE,
+    height: ITEM_SIZE,
+    backgroundColor: '#18181b',
+  },
+  gridImage: {
     width: '100%',
-    aspectRatio: 296 / 171,
-    borderRadius: Spacing.three,
-    marginTop: Spacing.two,
+    height: '100%',
   },
-  imageReact: {
-    width: 100,
-    height: 100,
-    alignSelf: 'center',
+  gridBadge: {
+    position: 'absolute',
+    top: 6,
+    left: 6,
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  gridBadgeText: {
+    color: '#facc15',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  modalContainer: {
+    flex: 1,
+    backgroundColor: '#000000',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  modalButton: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  modalButtonText: {
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  deleteText: {
+    color: '#ef4444',
+  },
+  livePill: {
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+  },
+  livePillActive: {
+    backgroundColor: '#facc15',
+  },
+  livePillText: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+  },
+  viewerStage: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  viewerMedia: {
+    width: '100%',
+    height: '100%',
+  },
+  videoOverlay: {
+    position: 'absolute',
+    inset: 0,
+  },
+  hiddenVideo: {
+    opacity: 0,
+  },
+  modalFooter: {
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+  },
+  footerHint: {
+    color: '#a1a1aa',
+    fontSize: 13,
+    textAlign: 'center',
+    lineHeight: 19,
   },
 });

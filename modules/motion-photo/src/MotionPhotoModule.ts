@@ -26,6 +26,11 @@ interface MotionPhotoNativeModule {
     outputUri: string,
     options?: CreateMotionPhotoOptions
   ): Promise<CreateMotionPhotoResult>;
+  createMotionPhotoFromVideoAsync(
+    videoUri: string,
+    outputUri: string,
+    options?: CreateMotionPhotoOptions
+  ): Promise<CreateMotionPhotoResult>;
 }
 
 const MotionPhotoNative = requireNativeModule<MotionPhotoNativeModule>('MotionPhoto');
@@ -41,5 +46,17 @@ export async function createMotionPhotoAsync(
   options?: CreateMotionPhotoOptions
 ): Promise<CreateMotionPhotoResult> {
   return MotionPhotoNative.createMotionPhotoAsync(photoUri, videoUri, outputUri, options);
+}
+
+/**
+ * Extracts the primary JPEG frame from a recorded MP4 video and packages both into
+ * a Google Motion Photo v1.0 `.jpg` file with matching framing and aspect ratio.
+ */
+export async function createMotionPhotoFromVideoAsync(
+  videoUri: string,
+  outputUri: string,
+  options?: CreateMotionPhotoOptions
+): Promise<CreateMotionPhotoResult> {
+  return MotionPhotoNative.createMotionPhotoFromVideoAsync(videoUri, outputUri, options);
 }
 

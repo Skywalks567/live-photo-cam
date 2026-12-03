@@ -53,31 +53,103 @@ class MotionPhotoModule : Module() {
       }
 
       val videoBytes = videoFile.length()
-      val xmpXml = buildMotionPhotoXmp(
-        videoByteLength = videoBytes,
-        presentationTimestampUs = opts.presentationTimestampUs
+      return@AsyncFunction writeMotionPhotoFile(
+        jpegBytes = rawJpegBytes,
+        videoFile = videoFile,
+        outputFile = outputFile,
+        presentationTimestampUs = opts.presentationTimestampUs,
+        videoBytes = videoBytes
       )
-      val jpegWithXmp = injectXmpIntoJpeg(rawJpegBytes, xmpXml)
+    }
 
-      outputFile.parentFile?.mkdirs()
-      BufferedOutputStream(FileOutputStream(outputFile), 64 * 1024).use { out ->
-        out.write(jpegWithXmp)
-        BufferedInputStream(FileInputStream(videoFile), 64 * 1024).use { videoIn ->
-          val buffer = ByteArray(64 * 1024)
-          while (true) {
-            val read = videoIn.read(buffer)
-            if (read <= 0) break
-            out.write(buffer, 0, read)
-          }
+    AsyncFunction("createMotionPhotoFromVideoAsync") {
+        videoUri: String,
+        outputUri: String,
+        options: CreateMotionPhotoOptions? ->
+      val opts = options ?: CreateMotionPhotoOptions()
+      val videoFile = resolveExistingFile(videoUri, "videoUri")
+      val outputFile = resolveOutputFile(outputUri)
+
+      val extracted = extractFrameFromVideo(videoFile, opts.presentationTimestampUs)
+      val videoBytes = videoFile.length()
+
+      return@AsyncFunction writeMotionPhotoFile(
+        jpegBytes = extracted.jpegBytes,
+        videoFile = videoFile,
+        outputFile = outputFile,
+        presentationTimestampUs = extracted.actualTimestampUs,
+        videoBytes = videoBytes
+      )
+    }
+  }
+
+  private data class ExtractedFrame(
+    val jpegBytes: ByteArray,
+    val actualTimestampUs: Long
+  )
+
+  private fun writeMotionPhotoFile(
+    jpegBytes: ByteArray,
+    videoFile: File,
+    outputFile: File,
+    presentationTimestampUs: Long,
+    videoBytes: Long
+  ): Map<String, Any> {
+    val xmpXml = buildMotionPhotoXmp(
+      videoByteLength = videoBytes,
+      presentationTimestampUs = presentationTimestampUs
+    )
+    val jpegWithXmp = injectXmpIntoJpeg(jpegBytes, xmpXml)
+
+    outputFile.parentFile?.mkdirs()
+    BufferedOutputStream(FileOutputStream(outputFile), 64 * 1024).use { out ->
+      out.write(jpegWithXmp)
+      BufferedInputStream(FileInputStream(videoFile), 64 * 1024).use { videoIn ->
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+          val read = videoIn.read(buffer)
+          if (read <= 0) break
+          out.write(buffer, 0, read)
         }
-        out.flush()
+      }
+      out.flush()
+    }
+
+    return mapOf(
+      "uri" to Uri.fromFile(outputFile).toString(),
+      "totalBytes" to outputFile.length(),
+      "videoBytes" to videoBytes
+    )
+  }
+
+  private fun extractFrameFromVideo(
+    videoFile: File,
+    requestedTimestampUs: Long
+  ): ExtractedFrame {
+    val retriever = MediaMetadataRetriever()
+    return try {
+      retriever.setDataSource(videoFile.absolutePath)
+      val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+        ?.toLongOrNull() ?: 1000L
+      val durationUs = (durationMs * 1000L).coerceAtLeast(0L)
+      val targetUs = if (durationUs > 0L) {
+        requestedTimestampUs.coerceIn(0L, durationUs)
+      } else {
+        0L
       }
 
-      return@AsyncFunction mapOf(
-        "uri" to Uri.fromFile(outputFile).toString(),
-        "totalBytes" to outputFile.length(),
-        "videoBytes" to videoBytes
-      )
+      val bitmap = retriever.getFrameAtTime(targetUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+        ?: retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+        ?: throw IllegalStateException("Failed to extract frame from video: ${videoFile.absolutePath}")
+
+      val jpegBytes = ByteArrayOutputStream().use { baos ->
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 95, baos)
+        bitmap.recycle()
+        baos.toByteArray()
+      }
+      ExtractedFrame(jpegBytes = jpegBytes, actualTimestampUs = targetUs)
+    } finally {
+      retriever.release()
     }
   }
 
