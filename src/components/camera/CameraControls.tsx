@@ -2,33 +2,30 @@ import { Image } from 'expo-image';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { cameraControlStyles as styles } from '@/components/camera/cameraControls.styles';
-import type { CaptureStrategy, LiveDurationOption, LivePhotoRecord } from '@/types/livePhoto';
+import type { LiveDurationOption, LivePhotoRecord, TargetFpsOption } from '@/types/livePhoto';
 
 const DURATION_OPTIONS: LiveDurationOption[] = [1.5, 2, 3];
 
 interface CameraBottomBarProps {
-  strategy: CaptureStrategy;
+  targetFps: TargetFpsOption;
   durationSeconds: LiveDurationOption;
   cameraReady: boolean;
   isRecording: boolean;
-  isProcessing: boolean;
   latestPhoto: LivePhotoRecord | null;
   photoCount: number;
   statusMessage: string | null;
   onSelectDuration: (d: LiveDurationOption) => void;
-  onSelectStrategy: (s: CaptureStrategy) => void;
+  onSelectFps: (fps: TargetFpsOption) => void;
   onFlipCamera: () => void;
   onOpenGallery: () => void;
   onCapture: () => void;
 }
 
 export function CameraBottomBar({
-  strategy, durationSeconds, cameraReady, isRecording, isProcessing,
+  targetFps, durationSeconds, cameraReady, isRecording,
   latestPhoto, photoCount, statusMessage,
-  onSelectDuration, onSelectStrategy, onFlipCamera, onOpenGallery, onCapture,
+  onSelectDuration, onSelectFps, onFlipCamera, onOpenGallery, onCapture,
 }: CameraBottomBarProps) {
-  const busy = isRecording || isProcessing;
-
   return (
     <View>
       <View style={styles.durationRow}>
@@ -39,7 +36,7 @@ export function CameraBottomBar({
               key={opt}
               style={[styles.durationPill, active && styles.durationPillActive]}
               onPress={() => onSelectDuration(opt)}
-              disabled={busy}>
+              disabled={isRecording}>
               <Text style={[styles.durationText, active && styles.durationTextActive]}>
                 {opt.toFixed(1)}d
               </Text>
@@ -73,39 +70,39 @@ export function CameraBottomBar({
             style={[
               styles.shutterOuter,
               isRecording && styles.shutterOuterRec,
-              (!cameraReady || isProcessing) && styles.shutterDisabled,
+              !cameraReady && styles.shutterDisabled,
             ]}
             onPress={onCapture}
-            disabled={!cameraReady || isProcessing}>
-            {isProcessing ? (
-              <ActivityIndicator color="#0f172a" />
+            disabled={!cameraReady || isRecording}>
+            {isRecording ? (
+              <ActivityIndicator color="#ffffff" />
             ) : (
-              <View style={[styles.shutterInner, isRecording && styles.shutterInnerRec]}>
-                {!isRecording ? <View style={styles.shutterRing} /> : null}
+              <View style={styles.shutterInner}>
+                <View style={styles.shutterRing} />
               </View>
             )}
           </Pressable>
 
-          <Pressable style={styles.iconCircle} onPress={onFlipCamera} disabled={busy}>
+          <Pressable style={styles.iconCircle} onPress={onFlipCamera} disabled={isRecording}>
             <Text style={styles.iconText}>⟲</Text>
           </Pressable>
         </View>
 
         <View style={styles.modeBar}>
           <Pressable
-            style={[styles.modeTab, strategy === 'hybrid' && styles.modeTabActive]}
-            onPress={() => onSelectStrategy('hybrid')}
-            disabled={busy}>
-            <Text style={[styles.modeTabText, strategy === 'hybrid' && styles.modeTabTextActive]}>
-              Live Tajam
+            style={[styles.modeTab, targetFps === 30 && styles.modeTabActive]}
+            onPress={() => onSelectFps(30)}
+            disabled={isRecording}>
+            <Text style={[styles.modeTabText, targetFps === 30 && styles.modeTabTextActive]}>
+              30 FPS
             </Text>
           </Pressable>
           <Pressable
-            style={[styles.modeTab, strategy === 'video' && styles.modeTabActive]}
-            onPress={() => onSelectStrategy('video')}
-            disabled={busy}>
-            <Text style={[styles.modeTabText, strategy === 'video' && styles.modeTabTextActive]}>
-              1-Take
+            style={[styles.modeTab, targetFps === 60 && styles.modeTabActive]}
+            onPress={() => onSelectFps(60)}
+            disabled={isRecording}>
+            <Text style={[styles.modeTabText, targetFps === 60 && styles.modeTabTextActive]}>
+              60 FPS
             </Text>
           </Pressable>
         </View>

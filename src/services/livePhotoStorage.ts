@@ -6,16 +6,12 @@ import {
   listLivePhotos,
   removeLivePhotoRecord,
 } from '@/services/livePhotoDb';
-import {
-  deleteLocalFiles,
-  getLivePhotoDirectory,
-  stageVideoFile,
-} from '@/services/livePhotoFiles';
+import { deleteLocalFiles, getLivePhotoDirectory } from '@/services/livePhotoFiles';
 import type { LivePhotoRecord } from '@/types/livePhoto';
 
 import {
-  createMotionPhotoAsync,
-  createMotionPhotoFromVideoAsync,
+  captureLivePhotoAsync,
+  trashMediaAssetsAsync,
 } from '../../modules/motion-photo';
 
 export { listLivePhotos };
@@ -42,53 +38,25 @@ async function saveToGalleryAndDb(
   });
 }
 
-/** Packages a recorded MP4 clip into a Google Motion Photo `.jpg`. */
-export async function saveLivePhotoCapture(
-  tempVideoUri: string,
+/** Captures a simultaneous CameraX Live Photo and saves it to gallery & SQLite. */
+export async function captureNativeLivePhoto(
   durationMs = 2000
 ): Promise<LivePhotoRecord> {
   const timestamp = Date.now();
   const baseName = `LIVE_${timestamp}`;
-  const storedVideo = stageVideoFile(tempVideoUri, baseName);
-  const outputPhoto = new File(getLivePhotoDirectory(), `${baseName}.jpg`);
+  const dir = getLivePhotoDirectory();
+  const outputPhoto = new File(dir, `${baseName}.jpg`);
+  const outputVideo = new File(dir, `${baseName}.mp4`);
 
-  await createMotionPhotoFromVideoAsync(storedVideo.uri, outputPhoto.uri, {
-    presentationTimestampUs: Math.round((durationMs * 1000) / 2),
-  });
-
-  return saveToGalleryAndDb(outputPhoto.uri, storedVideo.uri, durationMs, timestamp);
+  await captureLivePhotoAsync(durationMs, outputPhoto.uri, outputVideo.uri);
+  return saveToGalleryAndDb(outputPhoto.uri, outputVideo.uri, durationMs, timestamp);
 }
 
-/** Packages a high-res JPEG photo and MP4 clip into a Google Motion Photo `.jpg`. */
-export async function saveHybridLivePhotoCapture(
-  tempPhotoUri: string,
-  tempVideoUri: string,
-  durationMs = 2000
-): Promise<LivePhotoRecord> {
-  const sourcePhoto = new File(tempPhotoUri);
-  if (!sourcePhoto.exists || sourcePhoto.size === 0) {
-    throw new Error(`Foto hasil tangkapan kosong (${tempPhotoUri}).`);
-  }
-
-  const timestamp = Date.now();
-  const baseName = `LIVE_${timestamp}`;
-  const storedVideo = stageVideoFile(tempVideoUri, baseName);
-  const outputPhoto = new File(getLivePhotoDirectory(), `${baseName}.jpg`);
-
-  await createMotionPhotoAsync(sourcePhoto.uri, storedVideo.uri, outputPhoto.uri, {
-    presentationTimestampUs: 0,
-    matchVideoAspectRatio: true,
-  });
-
-  return saveToGalleryAndDb(outputPhoto.uri, storedVideo.uri, durationMs, timestamp);
-}
-
-/** Deletes a single Live Photo from the app, local storage, and device gallery. */
+/** Moves device gallery assets to Android Trash and deletes local app copies. */
 export async function deleteLivePhoto(id: number): Promise<void> {
   await deleteLivePhotos([id]);
 }
 
-/** Batch-deletes multiple Live Photos from the app, local files, and device gallery. */
 export async function deleteLivePhotos(ids: number[]): Promise<void> {
   if (ids.length === 0) return;
 
@@ -104,12 +72,9 @@ export async function deleteLivePhotos(ids: number[]): Promise<void> {
 
   if (assetIds.length > 0) {
     try {
-      const permission = await MediaLibrary.getPermissionsAsync();
-      if (permission.granted) {
-        await MediaLibrary.Asset.delete(assetIds.map((aid) => new MediaLibrary.Asset(aid)));
-      }
+      await trashMediaAssetsAsync(assetIds);
     } catch {
-      // Ignore if already removed from device gallery or user dismissed prompt
+      // Ignore if asset was already removed or user canceled trash prompt
     }
   }
 

@@ -1,17 +1,17 @@
 import { Pressable, Text, View } from 'react-native';
 
 import { viewfinderStyles as styles } from '@/components/camera/viewfinderOverlay.styles';
-import type { CaptureStrategy, ZoomPreset } from '@/types/livePhoto';
+import type { TargetFpsOption, ZoomPreset } from '@/types/livePhoto';
 
 const ZOOM_PRESETS: ZoomPreset[] = [
   { label: '1x', value: 0 },
-  { label: '2x', value: 0.15 },
-  { label: '3x', value: 0.35 },
+  { label: '2x', value: 0.2 },
+  { label: '3x', value: 0.45 },
 ];
 
 interface ViewfinderOverlayProps {
   showGrid: boolean;
-  strategy: CaptureStrategy;
+  targetFps: TargetFpsOption;
   zoom: number;
   disabled: boolean;
   onSelectZoom: (value: number) => void;
@@ -19,7 +19,7 @@ interface ViewfinderOverlayProps {
 
 export function ViewfinderOverlay({
   showGrid,
-  strategy,
+  targetFps,
   zoom,
   disabled,
   onSelectZoom,
@@ -36,9 +36,7 @@ export function ViewfinderOverlay({
       ) : null}
 
       <View style={styles.badge} pointerEvents="none">
-        <Text style={styles.badgeText}>
-          {strategy === 'hybrid' ? 'Tajam • 1080p' : '1-Take • 1080p'}
-        </Text>
+        <Text style={styles.badgeText}>CameraX • {targetFps}fps</Text>
       </View>
 
       <View style={styles.reticle} pointerEvents="none">
@@ -67,4 +65,3 @@ export function ViewfinderOverlay({
     </View>
   );
 }
-

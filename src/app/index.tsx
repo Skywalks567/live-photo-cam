@@ -1,4 +1,4 @@
-import { CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
+import { useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
 import * as MediaLibrary from 'expo-media-library';
 import { router } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
@@ -9,6 +9,8 @@ import { CameraTopBar } from '@/components/camera/CameraTopBar';
 import { PermissionPrompt } from '@/components/camera/PermissionPrompt';
 import { ViewfinderOverlay } from '@/components/camera/ViewfinderOverlay';
 import { useLivePhotoCamera } from '@/hooks/useLivePhotoCamera';
+
+import { LiveCameraView } from '../../modules/motion-photo';
 
 export default function CameraScreen() {
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
@@ -36,8 +38,6 @@ export default function CameraScreen() {
     return <PermissionPrompt onRequestPermissions={requestAllPermissions} />;
   }
 
-  const busy = cam.isRecording || cam.isProcessing;
-
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <CameraTopBar
@@ -46,47 +46,41 @@ export default function CameraScreen() {
         showGrid={cam.showGrid}
         durationSeconds={cam.durationSeconds}
         isRecording={cam.isRecording}
-        busy={busy}
+        busy={cam.isRecording}
         onToggleTorch={cam.toggleTorch}
         onToggleGrid={cam.toggleGrid}
       />
 
       <View style={styles.viewfinderWrapper}>
         <View style={styles.viewfinderFrame}>
-          <CameraView
-            ref={cam.cameraRef}
+          <LiveCameraView
             style={styles.camera}
             facing={cam.facing}
-            mode={cam.cameraMode}
-            pictureSize={cam.pictureSize}
-            videoQuality="1080p"
-            videoBitrate={16_000_000}
+            torch={cam.torch}
             zoom={cam.zoom}
-            autofocus="on"
-            enableTorch={cam.torch && cam.facing === 'back'}
+            targetFps={cam.targetFps}
             onCameraReady={cam.onCameraReady}
           />
           <ViewfinderOverlay
             showGrid={cam.showGrid}
-            strategy={cam.strategy}
+            targetFps={cam.targetFps}
             zoom={cam.zoom}
-            disabled={busy}
+            disabled={cam.isRecording}
             onSelectZoom={cam.setZoom}
           />
         </View>
       </View>
 
       <CameraBottomBar
-        strategy={cam.strategy}
+        targetFps={cam.targetFps}
         durationSeconds={cam.durationSeconds}
         cameraReady={cam.cameraReady}
         isRecording={cam.isRecording}
-        isProcessing={cam.isProcessing}
         latestPhoto={cam.latestPhoto}
         photoCount={cam.photoCount}
         statusMessage={cam.statusMessage}
         onSelectDuration={cam.setDurationSeconds}
-        onSelectStrategy={cam.selectStrategy}
+        onSelectFps={cam.setTargetFps}
         onFlipCamera={cam.flipCamera}
         onOpenGallery={() => router.push('/explore')}
         onCapture={cam.handleCapture}
@@ -100,13 +94,8 @@ const styles = StyleSheet.create({
   centered: { flex: 1, backgroundColor: '#0b1120', alignItems: 'center', justifyContent: 'center' },
   viewfinderWrapper: { flex: 1, paddingHorizontal: 12, paddingVertical: 4 },
   viewfinderFrame: {
-    flex: 1,
-    width: '100%',
-    borderRadius: 20,
-    overflow: 'hidden',
-    backgroundColor: '#111827',
-    borderWidth: 1,
-    borderColor: 'rgba(148, 163, 184, 0.2)',
+    flex: 1, width: '100%', borderRadius: 20, overflow: 'hidden',
+    backgroundColor: '#111827', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.2)',
   },
   camera: { flex: 1 },
 });
