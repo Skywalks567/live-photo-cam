@@ -61,9 +61,13 @@ export function listLivePhotos(): LivePhotoRecord[] {
 
 export function removeLivePhotoRecord(
   id: number
-): { motionPhotoUri: string; videoUri: string } | null {
-  const row = db.getFirstSync<{ motion_photo_uri: string; video_uri: string }>(
-    'SELECT motion_photo_uri, video_uri FROM live_photos WHERE id = ?',
+): { motionPhotoUri: string; videoUri: string; mediaLibraryAssetId: string | null } | null {
+  const row = db.getFirstSync<{
+    motion_photo_uri: string;
+    video_uri: string;
+    media_library_asset_id: string | null;
+  }>(
+    'SELECT motion_photo_uri, video_uri, media_library_asset_id FROM live_photos WHERE id = ?',
     id
   );
 
@@ -73,6 +77,7 @@ export function removeLivePhotoRecord(
   return {
     motionPhotoUri: row.motion_photo_uri,
     videoUri: row.video_uri,
+    mediaLibraryAssetId: row.media_library_asset_id,
   };
 }
 

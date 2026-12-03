@@ -1,4 +1,4 @@
-import { Directory, File, Paths } from 'expo-file-system';
+import { File } from 'expo-file-system';
 import * as MediaLibrary from 'expo-media-library';
 
 import {
@@ -6,6 +6,11 @@ import {
   listLivePhotos,
   removeLivePhotoRecord,
 } from '@/services/livePhotoDb';
+import {
+  deleteLocalFiles,
+  getLivePhotoDirectory,
+  stageVideoFile,
+} from '@/services/livePhotoFiles';
 import type { LivePhotoRecord } from '@/types/livePhoto';
 
 import {
@@ -14,22 +19,6 @@ import {
 } from '../../modules/motion-photo';
 
 export { listLivePhotos };
-
-function getLivePhotoDirectory(): Directory {
-  const dir = new Directory(Paths.document, 'live-photos');
-  if (!dir.exists) dir.create({ intermediates: true });
-  return dir;
-}
-
-function stageVideoFile(tempVideoUri: string, baseName: string): File {
-  const sourceVideo = new File(tempVideoUri);
-  if (!sourceVideo.exists || sourceVideo.size === 0) {
-    throw new Error(`Video rekaman kosong (${tempVideoUri}).`);
-  }
-  const storedVideo = new File(getLivePhotoDirectory(), `${baseName}.mp4`);
-  sourceVideo.copy(storedVideo);
-  return storedVideo.exists && (storedVideo.size ?? 0) > 0 ? storedVideo : sourceVideo;
-}
 
 async function saveToGalleryAndDb(
   outputPhotoUri: string,
@@ -53,10 +42,7 @@ async function saveToGalleryAndDb(
   });
 }
 
-/**
- * Packages a recorded MP4 clip into a Google Motion Photo `.jpg` by extracting
- * its middle frame, then saves it to the device gallery and SQLite.
- */
+/** Packages a recorded MP4 clip into a Google Motion Photo `.jpg`. */
 export async function saveLivePhotoCapture(
   tempVideoUri: string,
   durationMs = 2000
@@ -73,10 +59,7 @@ export async function saveLivePhotoCapture(
   return saveToGalleryAndDb(outputPhoto.uri, storedVideo.uri, durationMs, timestamp);
 }
 
-/**
- * Packages a high-res JPEG photo and a recorded MP4 clip into a Google Motion
- * Photo `.jpg` (auto-cropped to match the video aspect ratio).
- */
+/** Packages a high-res JPEG photo and MP4 clip into a Google Motion Photo `.jpg`. */
 export async function saveHybridLivePhotoCapture(
   tempPhotoUri: string,
   tempVideoUri: string,
@@ -100,17 +83,35 @@ export async function saveHybridLivePhotoCapture(
   return saveToGalleryAndDb(outputPhoto.uri, storedVideo.uri, durationMs, timestamp);
 }
 
-/** Deletes a Live Photo record and its local files (keeps system gallery copy). */
-export function deleteLivePhoto(id: number): void {
-  const removed = removeLivePhotoRecord(id);
-  if (!removed) return;
+/** Deletes a single Live Photo from the app, local storage, and device gallery. */
+export async function deleteLivePhoto(id: number): Promise<void> {
+  await deleteLivePhotos([id]);
+}
 
-  for (const uri of [removed.motionPhotoUri, removed.videoUri]) {
+/** Batch-deletes multiple Live Photos from the app, local files, and device gallery. */
+export async function deleteLivePhotos(ids: number[]): Promise<void> {
+  if (ids.length === 0) return;
+
+  const assetIds: string[] = [];
+  const localUris: string[] = [];
+
+  for (const id of ids) {
+    const removed = removeLivePhotoRecord(id);
+    if (!removed) continue;
+    if (removed.mediaLibraryAssetId) assetIds.push(removed.mediaLibraryAssetId);
+    localUris.push(removed.motionPhotoUri, removed.videoUri);
+  }
+
+  if (assetIds.length > 0) {
     try {
-      const file = new File(uri);
-      if (file.exists) file.delete();
+      const permission = await MediaLibrary.getPermissionsAsync();
+      if (permission.granted) {
+        await MediaLibrary.Asset.delete(assetIds.map((aid) => new MediaLibrary.Asset(aid)));
+      }
     } catch {
-      // Ignore cleanup errors for missing files
+      // Ignore if already removed from device gallery or user dismissed prompt
     }
   }
+
+  deleteLocalFiles(localUris);
 }

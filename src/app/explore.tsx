@@ -1,114 +1,118 @@
 import { Image } from 'expo-image';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Dimensions, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { GalleryHeader } from '@/components/gallery/GalleryHeader';
+import { galleryScreenStyles as styles } from '@/components/gallery/galleryScreen.styles';
 import { LivePhotoViewerModal } from '@/components/gallery/LivePhotoViewerModal';
-import { deleteLivePhoto, listLivePhotos } from '@/services/livePhotoStorage';
+import { scanDeviceMotionPhotos } from '@/services/galleryScanner';
+import { deleteLivePhoto, deleteLivePhotos, listLivePhotos } from '@/services/livePhotoStorage';
 import type { LivePhotoRecord } from '@/types/livePhoto';
-
-const NUM_COLUMNS = 3;
-const GRID_GAP = 2;
-const ITEM_SIZE =
-  (Dimensions.get('window').width - GRID_GAP * (NUM_COLUMNS - 1)) / NUM_COLUMNS;
 
 export default function GalleryScreen() {
   const [photos, setPhotos] = useState<LivePhotoRecord[]>([]);
   const [selected, setSelected] = useState<LivePhotoRecord | null>(null);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [scanning, setScanning] = useState(false);
 
-  const loadPhotos = useCallback(() => {
-    setPhotos(listLivePhotos());
-  }, []);
+  const selectionMode = selectedIds.length > 0;
+  const loadPhotos = useCallback(() => setPhotos(listLivePhotos()), []);
 
-  useFocusEffect(
-    useCallback(() => {
+  useFocusEffect(useCallback(() => { loadPhotos(); }, [loadPhotos]));
+
+  const toggleSelect = (id: number) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleScanGallery = async () => {
+    if (scanning) return;
+    setScanning(true);
+    try {
+      const res = await scanDeviceMotionPhotos(60);
       loadPhotos();
-    }, [loadPhotos])
-  );
+      Alert.alert(
+        'Pindai Selesai',
+        res.imported > 0
+          ? `Ditemukan ${res.imported} Live Photo baru (dari ${res.scanned} foto dicek).`
+          : `Tidak ada Live Photo baru (${res.scanned} foto dicek).`
+      );
+    } catch {
+      Alert.alert('Gagal Memindai', 'Tidak bisa membaca foto dari galeri HP.');
+    } finally {
+      setScanning(false);
+    }
+  };
 
-  const handleDelete = (id: number) => {
-    deleteLivePhoto(id);
-    setSelected(null);
-    loadPhotos();
+  const handleBatchDelete = () => {
+    const count = selectedIds.length;
+    Alert.alert(`Hapus ${count} Live Photo?`, 'Foto terpilih akan dihapus dari aplikasi dan galeri HP.', [
+      { text: 'Batal', style: 'cancel' },
+      {
+        text: 'Hapus', style: 'destructive',
+        onPress: async () => {
+          await deleteLivePhotos(selectedIds);
+          setSelectedIds([]);
+          loadPhotos();
+        },
+      },
+    ]);
   };
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <Pressable style={styles.backButton} onPress={() => router.back()}>
-          <Text style={styles.backText}>← Kamera</Text>
-        </Pressable>
-        <Text style={styles.headerTitle}>Galeri</Text>
-        <Text style={styles.headerCount}>{photos.length} item</Text>
-      </View>
+      <GalleryHeader
+        totalCount={photos.length}
+        selectedCount={selectedIds.length}
+        scanning={scanning}
+        onCancelSelection={() => setSelectedIds([])}
+        onBatchDelete={handleBatchDelete}
+        onScanGallery={handleScanGallery}
+      />
 
       {photos.length === 0 ? (
         <View style={styles.emptyState}>
           <Text style={styles.emptyTitle}>Belum Ada Live Photo</Text>
           <Text style={styles.emptySubtitle}>
-            Buka tab Kamera dan tekan tombol shutter untuk merekam Live Photo
-            pertamamu.
+            Tekan &ldquo;Pindai HP&rdquo; untuk membaca Live Photo dari galeri bawaan, atau rekam dari Kamera.
           </Text>
         </View>
       ) : (
         <FlatList
           data={photos}
           keyExtractor={(item) => String(item.id)}
-          numColumns={NUM_COLUMNS}
+          numColumns={3}
           columnWrapperStyle={styles.gridRow}
           contentContainerStyle={styles.gridContent}
-          renderItem={({ item }) => (
-            <Pressable style={styles.gridItem} onPress={() => setSelected(item)}>
-              <Image
-                source={{ uri: item.motionPhotoUri }}
-                style={styles.gridImage}
-                contentFit="cover"
-              />
-              <View style={styles.gridBadge}>
-                <Text style={styles.gridBadgeText}>LIVE</Text>
-              </View>
-            </Pressable>
-          )}
+          renderItem={({ item }) => {
+            const isPicked = selectedIds.includes(item.id);
+            return (
+              <Pressable
+                style={styles.gridItem}
+                onLongPress={() => toggleSelect(item.id)}
+                onPress={() => (selectionMode ? toggleSelect(item.id) : setSelected(item))}>
+                <Image source={{ uri: item.motionPhotoUri }} style={styles.gridImage} contentFit="cover" />
+                {isPicked ? <View style={styles.selectedOverlay} /> : null}
+                <View style={styles.gridBadge}><Text style={styles.gridBadgeText}>LIVE</Text></View>
+                {selectionMode ? (
+                  <View style={[styles.checkCircle, isPicked && styles.checkCircleActive]}>
+                    {isPicked ? <Text style={styles.checkMark}>✓</Text> : null}
+                  </View>
+                ) : null}
+              </Pressable>
+            );
+          }}
         />
       )}
 
       <LivePhotoViewerModal
         item={selected}
         onClose={() => setSelected(null)}
-        onDelete={handleDelete}
+        onDelete={async (id) => { await deleteLivePhoto(id); setSelected(null); loadPhotos(); }}
       />
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#09090b' },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#27272a',
-  },
-  headerTitle: { color: '#ffffff', fontSize: 18, fontWeight: '700' },
-  headerCount: { color: '#a1a1aa', fontSize: 13, fontWeight: '500' },
-  backButton: { paddingVertical: 4, paddingRight: 8 },
-  backText: { color: '#bfdbfe', fontSize: 14, fontWeight: '600' },
-  emptyState: {
-    flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, gap: 10,
-  },
-  emptyTitle: { color: '#ffffff', fontSize: 18, fontWeight: '700' },
-  emptySubtitle: { color: '#a1a1aa', fontSize: 14, textAlign: 'center', lineHeight: 20 },
-  gridContent: { paddingBottom: 24 },
-  gridRow: { gap: GRID_GAP, marginBottom: GRID_GAP },
-  gridItem: { width: ITEM_SIZE, height: ITEM_SIZE, backgroundColor: '#18181b' },
-  gridImage: { width: '100%', height: '100%' },
-  gridBadge: {
-    position: 'absolute', top: 6, left: 6, backgroundColor: 'rgba(0, 0, 0, 0.65)',
-    paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6,
-  },
-  gridBadgeText: { color: '#facc15', fontSize: 10, fontWeight: '700' },
-});
