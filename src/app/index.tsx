@@ -35,15 +35,20 @@ export default function CameraScreen() {
 
   return (
     <View style={styles.container}>
-      <CameraView
-        ref={camera.cameraRef}
-        style={styles.camera}
-        facing={camera.facing}
-        mode={camera.cameraMode}
-        videoQuality="1080p"
-        enableTorch={camera.torch && camera.facing === 'back'}
-        onCameraReady={camera.onCameraReady}
-      />
+      <View style={styles.previewStage}>
+        <CameraView
+          ref={camera.cameraRef}
+          style={styles.camera}
+          facing={camera.facing}
+          mode={camera.cameraMode}
+          pictureSize={camera.pictureSize}
+          videoQuality="1080p"
+          videoBitrate={16_000_000}
+          autofocus="on"
+          enableTorch={camera.torch && camera.facing === 'back'}
+          onCameraReady={camera.onCameraReady}
+        />
+      </View>
       <CameraControls
         facing={camera.facing}
         torch={camera.torch}
@@ -71,5 +76,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  camera: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+  previewStage: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  camera: { width: '100%', aspectRatio: 9 / 16 },
 });

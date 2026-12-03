@@ -1,10 +1,10 @@
 import { Image } from 'expo-image';
-import { useVideoPlayer, VideoView } from 'expo-video';
-import { useState } from 'react';
-import { Alert, Modal, Pressable, Text, View } from 'react-native';
+import { VideoView } from 'expo-video';
+import { Alert, Animated, Modal, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { viewerModalStyles as styles } from '@/components/gallery/livePhotoViewerModal.styles';
+import { useLivePhotoPlayer } from '@/hooks/useLivePhotoPlayer';
 import type { LivePhotoRecord } from '@/types/livePhoto';
 
 interface LivePhotoViewerModalProps {
@@ -18,24 +18,8 @@ export function LivePhotoViewerModal({
   onClose,
   onDelete,
 }: LivePhotoViewerModalProps) {
-  const [isPlayingLive, setIsPlayingLive] = useState(false);
-
-  const player = useVideoPlayer(item?.videoUri ?? null, (videoPlayer) => {
-    videoPlayer.loop = true;
-  });
-
-  const startLivePlayback = () => {
-    if (!item) return;
-    setIsPlayingLive(true);
-    player.currentTime = 0;
-    player.play();
-  };
-
-  const stopLivePlayback = () => {
-    setIsPlayingLive(false);
-    player.pause();
-    player.currentTime = 0;
-  };
+  const { player, isPlayingLive, videoOpacity, startLivePlayback, stopLivePlayback } =
+    useLivePhotoPlayer(item?.videoUri ?? null);
 
   const handleClose = () => {
     stopLivePlayback();
@@ -91,12 +75,14 @@ export function LivePhotoViewerModal({
                 style={styles.media}
                 contentFit="contain"
               />
-              <VideoView
-                player={player}
-                style={[styles.media, styles.videoOverlay, !isPlayingLive && styles.hidden]}
-                contentFit="contain"
-                nativeControls={false}
-              />
+              <Animated.View style={[styles.videoOverlay, { opacity: videoOpacity }]}>
+                <VideoView
+                  player={player}
+                  style={styles.media}
+                  contentFit="contain"
+                  nativeControls={false}
+                />
+              </Animated.View>
             </>
           ) : null}
         </Pressable>
