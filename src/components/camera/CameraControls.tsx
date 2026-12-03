@@ -1,112 +1,115 @@
-import type { CameraType } from 'expo-camera';
 import { Image } from 'expo-image';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { cameraControlStyles as styles } from '@/components/camera/cameraControls.styles';
-import type { CaptureStrategy, LivePhotoRecord } from '@/types/livePhoto';
+import type { CaptureStrategy, LiveDurationOption, LivePhotoRecord } from '@/types/livePhoto';
 
-interface CameraControlsProps {
-  facing: CameraType;
-  torch: boolean;
+const DURATION_OPTIONS: LiveDurationOption[] = [1.5, 2, 3];
+
+interface CameraBottomBarProps {
   strategy: CaptureStrategy;
+  durationSeconds: LiveDurationOption;
   cameraReady: boolean;
   isRecording: boolean;
   isProcessing: boolean;
   latestPhoto: LivePhotoRecord | null;
+  photoCount: number;
   statusMessage: string | null;
-  onToggleTorch: () => void;
-  onToggleStrategy: () => void;
+  onSelectDuration: (d: LiveDurationOption) => void;
+  onSelectStrategy: (s: CaptureStrategy) => void;
   onFlipCamera: () => void;
   onOpenGallery: () => void;
   onCapture: () => void;
 }
 
-export function CameraControls({
-  facing,
-  torch,
-  strategy,
-  cameraReady,
-  isRecording,
-  isProcessing,
-  latestPhoto,
-  statusMessage,
-  onToggleTorch,
-  onToggleStrategy,
-  onFlipCamera,
-  onOpenGallery,
-  onCapture,
-}: CameraControlsProps) {
+export function CameraBottomBar({
+  strategy, durationSeconds, cameraReady, isRecording, isProcessing,
+  latestPhoto, photoCount, statusMessage,
+  onSelectDuration, onSelectStrategy, onFlipCamera, onOpenGallery, onCapture,
+}: CameraBottomBarProps) {
   const busy = isRecording || isProcessing;
 
   return (
-    <SafeAreaView style={styles.overlay} pointerEvents="box-none">
-      <View style={styles.topBar}>
-        <Pressable
-          style={[styles.pillButton, torch && styles.pillButtonActive]}
-          onPress={onToggleTorch}
-          disabled={facing === 'front' || busy}>
-          <Text style={styles.pillText}>
-            {facing === 'front' ? 'Flash -' : torch ? 'Flash On' : 'Flash Off'}
-          </Text>
-        </Pressable>
-
-        <View style={[styles.liveBadge, isRecording && styles.liveBadgeActive]}>
-          <View style={[styles.liveDot, isRecording && styles.liveDotActive]} />
-          <Text style={styles.liveText}>{isRecording ? 'RECORDING' : 'LIVE'}</Text>
-        </View>
-
-        <Pressable style={styles.pillButton} onPress={onFlipCamera} disabled={busy}>
-          <Text style={styles.pillText}>Flip</Text>
-        </Pressable>
+    <View>
+      <View style={styles.durationRow}>
+        {DURATION_OPTIONS.map((opt) => {
+          const active = durationSeconds === opt;
+          return (
+            <Pressable
+              key={opt}
+              style={[styles.durationPill, active && styles.durationPillActive]}
+              onPress={() => onSelectDuration(opt)}
+              disabled={busy}>
+              <Text style={[styles.durationText, active && styles.durationTextActive]}>
+                {opt.toFixed(1)}d
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
 
-      <View style={styles.bottomArea}>
-        {statusMessage ? (
-          <View style={styles.statusToast}>
-            <Text style={styles.statusText}>{statusMessage}</Text>
-          </View>
-        ) : null}
+      {statusMessage ? (
+        <View style={styles.statusToast}>
+          <Text style={styles.statusText}>{statusMessage}</Text>
+        </View>
+      ) : null}
 
-        <Pressable style={styles.modeChip} onPress={onToggleStrategy} disabled={busy}>
-          <Text style={styles.modeChipText}>
-            {strategy === 'hybrid' ? 'Mode: Foto Tajam' : 'Mode: Cepat 1-Take'}
-          </Text>
-        </Pressable>
-
-        <View style={styles.controlsRow}>
-          <Pressable style={styles.thumbnailButton} onPress={onOpenGallery}>
+      <View style={styles.bottomSection}>
+        <View style={styles.shutterRow}>
+          <Pressable style={styles.thumbBtn} onPress={onOpenGallery}>
             {latestPhoto ? (
-              <Image
-                source={{ uri: latestPhoto.motionPhotoUri }}
-                style={styles.thumbnailImage}
-                contentFit="cover"
-              />
+              <Image source={{ uri: latestPhoto.motionPhotoUri }} style={styles.thumbImg} contentFit="cover" />
             ) : (
-              <Text style={styles.thumbnailPlaceholder}>Galeri</Text>
+              <Text style={styles.thumbEmpty}>Galeri</Text>
             )}
+            {photoCount > 0 ? (
+              <View style={styles.countBadge}>
+                <Text style={styles.countText}>{photoCount}</Text>
+              </View>
+            ) : null}
           </Pressable>
 
           <Pressable
             style={[
               styles.shutterOuter,
-              isRecording && styles.shutterOuterRecording,
+              isRecording && styles.shutterOuterRec,
               (!cameraReady || isProcessing) && styles.shutterDisabled,
             ]}
             onPress={onCapture}
             disabled={!cameraReady || isProcessing}>
             {isProcessing ? (
-              <ActivityIndicator color="#000000" />
+              <ActivityIndicator color="#0f172a" />
             ) : (
-              <View
-                style={[styles.shutterInner, isRecording && styles.shutterInnerRecording]}
-              />
+              <View style={[styles.shutterInner, isRecording && styles.shutterInnerRec]}>
+                {!isRecording ? <View style={styles.shutterRing} /> : null}
+              </View>
             )}
           </Pressable>
 
-          <View style={styles.spacer} />
+          <Pressable style={styles.iconCircle} onPress={onFlipCamera} disabled={busy}>
+            <Text style={styles.iconText}>⟲</Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.modeBar}>
+          <Pressable
+            style={[styles.modeTab, strategy === 'hybrid' && styles.modeTabActive]}
+            onPress={() => onSelectStrategy('hybrid')}
+            disabled={busy}>
+            <Text style={[styles.modeTabText, strategy === 'hybrid' && styles.modeTabTextActive]}>
+              Live Tajam
+            </Text>
+          </Pressable>
+          <Pressable
+            style={[styles.modeTab, strategy === 'video' && styles.modeTabActive]}
+            onPress={() => onSelectStrategy('video')}
+            disabled={busy}>
+            <Text style={[styles.modeTabText, strategy === 'video' && styles.modeTabTextActive]}>
+              1-Take
+            </Text>
+          </Pressable>
         </View>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }

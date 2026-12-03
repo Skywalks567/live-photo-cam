@@ -11,6 +11,7 @@ const LIVE_DURATION_SECONDS = 2;
 interface CaptureSequenceParams {
   camera: CameraView;
   strategy: CaptureStrategy;
+  durationSeconds?: number;
   switchMode: (mode: CameraMode) => Promise<void>;
   onStatus: (msg: string | null) => void;
   onPhase: (phase: 'processing' | 'recording') => void;
@@ -19,6 +20,7 @@ interface CaptureSequenceParams {
 export async function runLivePhotoCaptureSequence({
   camera,
   strategy,
+  durationSeconds = LIVE_DURATION_SECONDS,
   switchMode,
   onStatus,
   onPhase,
@@ -38,7 +40,7 @@ export async function runLivePhotoCaptureSequence({
 
   onPhase('recording');
   onStatus('Merekam klip Live...');
-  const recorded = await camera.recordAsync({ maxDuration: LIVE_DURATION_SECONDS });
+  const recorded = await camera.recordAsync({ maxDuration: durationSeconds });
 
   if (strategy === 'hybrid') await switchMode('picture');
   if (!recorded?.uri) return null;

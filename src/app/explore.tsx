@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Dimensions, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -36,7 +36,10 @@ export default function GalleryScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Galeri Live Photo</Text>
+        <Pressable style={styles.backButton} onPress={() => router.back()}>
+          <Text style={styles.backText}>← Kamera</Text>
+        </Pressable>
+        <Text style={styles.headerTitle}>Galeri</Text>
         <Text style={styles.headerCount}>{photos.length} item</Text>
       </View>
 
@@ -90,29 +93,22 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: '#27272a',
   },
-  headerTitle: { color: '#ffffff', fontSize: 20, fontWeight: '700' },
+  headerTitle: { color: '#ffffff', fontSize: 18, fontWeight: '700' },
   headerCount: { color: '#a1a1aa', fontSize: 13, fontWeight: '500' },
+  backButton: { paddingVertical: 4, paddingRight: 8 },
+  backText: { color: '#bfdbfe', fontSize: 14, fontWeight: '600' },
   emptyState: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 32,
-    gap: 10,
+    flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, gap: 10,
   },
   emptyTitle: { color: '#ffffff', fontSize: 18, fontWeight: '700' },
   emptySubtitle: { color: '#a1a1aa', fontSize: 14, textAlign: 'center', lineHeight: 20 },
-  gridContent: { paddingBottom: 96 },
+  gridContent: { paddingBottom: 24 },
   gridRow: { gap: GRID_GAP, marginBottom: GRID_GAP },
   gridItem: { width: ITEM_SIZE, height: ITEM_SIZE, backgroundColor: '#18181b' },
   gridImage: { width: '100%', height: '100%' },
   gridBadge: {
-    position: 'absolute',
-    top: 6,
-    left: 6,
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
+    position: 'absolute', top: 6, left: 6, backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6,
   },
   gridBadgeText: { color: '#facc15', fontSize: 10, fontWeight: '700' },
 });

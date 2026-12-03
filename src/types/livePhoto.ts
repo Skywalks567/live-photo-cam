@@ -9,3 +9,10 @@ export interface LivePhotoRecord {
 
 export type CaptureStrategy = 'hybrid' | 'video';
 
+export type LiveDurationOption = 1.5 | 2 | 3;
+
+export type ZoomPreset = {
+  label: string;
+  value: number;
+};
+
