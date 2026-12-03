@@ -1,43 +1,61 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import * as MediaLibrary from 'expo-media-library';
-import * as SQLite from 'expo-sqlite';
 
-import { createMotionPhotoFromVideoAsync } from '../../modules/motion-photo';
+import {
+  insertLivePhotoRecord,
+  listLivePhotos,
+  removeLivePhotoRecord,
+} from '@/services/livePhotoDb';
+import type { LivePhotoRecord } from '@/types/livePhoto';
 
-export interface LivePhotoRecord {
-  id: number;
-  motionPhotoUri: string;
-  videoUri: string;
-  mediaLibraryAssetId: string | null;
-  durationMs: number;
-  createdAt: number;
-}
+import {
+  createMotionPhotoAsync,
+  createMotionPhotoFromVideoAsync,
+} from '../../modules/motion-photo';
 
-const db = SQLite.openDatabaseSync('live_photo_cam.db');
-
-db.execSync(`
-  PRAGMA journal_mode = WAL;
-  CREATE TABLE IF NOT EXISTS live_photos (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    motion_photo_uri TEXT NOT NULL,
-    video_uri TEXT NOT NULL,
-    media_library_asset_id TEXT,
-    duration_ms INTEGER NOT NULL DEFAULT 2000,
-    created_at INTEGER NOT NULL
-  );
-`);
+export { listLivePhotos };
 
 function getLivePhotoDirectory(): Directory {
   const dir = new Directory(Paths.document, 'live-photos');
-  if (!dir.exists) {
-    dir.create({ intermediates: true });
-  }
+  if (!dir.exists) dir.create({ intermediates: true });
   return dir;
 }
 
+function stageVideoFile(tempVideoUri: string, baseName: string): File {
+  const sourceVideo = new File(tempVideoUri);
+  if (!sourceVideo.exists || sourceVideo.size === 0) {
+    throw new Error(`Video rekaman kosong (${tempVideoUri}).`);
+  }
+  const storedVideo = new File(getLivePhotoDirectory(), `${baseName}.mp4`);
+  sourceVideo.copy(storedVideo);
+  return storedVideo.exists && (storedVideo.size ?? 0) > 0 ? storedVideo : sourceVideo;
+}
+
+async function saveToGalleryAndDb(
+  outputPhotoUri: string,
+  storedVideoUri: string,
+  durationMs: number,
+  createdAt: number
+): Promise<LivePhotoRecord> {
+  let mediaLibraryAssetId: string | null = null;
+  const permission = await MediaLibrary.getPermissionsAsync();
+  if (permission.granted) {
+    const asset = await MediaLibrary.Asset.create(outputPhotoUri);
+    mediaLibraryAssetId = asset.id;
+  }
+
+  return insertLivePhotoRecord({
+    motionPhotoUri: outputPhotoUri,
+    videoUri: storedVideoUri,
+    mediaLibraryAssetId,
+    durationMs,
+    createdAt,
+  });
+}
+
 /**
- * Packages a recorded video clip into a Google Motion Photo `.jpg`, saves it to
- * the device gallery for WhatsApp sharing, and records it in the local SQLite gallery.
+ * Packages a recorded MP4 clip into a Google Motion Photo `.jpg` by extracting
+ * its middle frame, then saves it to the device gallery and SQLite.
  */
 export async function saveLivePhotoCapture(
   tempVideoUri: string,
@@ -45,89 +63,54 @@ export async function saveLivePhotoCapture(
 ): Promise<LivePhotoRecord> {
   const timestamp = Date.now();
   const baseName = `LIVE_${timestamp}`;
-  const storageDir = getLivePhotoDirectory();
-
-  const sourceVideo = new File(tempVideoUri);
-  const storedVideo = new File(storageDir, `${baseName}.mp4`);
-  sourceVideo.copy(storedVideo);
-
-  const outputPhoto = new File(storageDir, `${baseName}.jpg`);
-  const presentationTimestampUs = Math.round((durationMs * 1000) / 2);
+  const storedVideo = stageVideoFile(tempVideoUri, baseName);
+  const outputPhoto = new File(getLivePhotoDirectory(), `${baseName}.jpg`);
 
   await createMotionPhotoFromVideoAsync(storedVideo.uri, outputPhoto.uri, {
-    presentationTimestampUs,
+    presentationTimestampUs: Math.round((durationMs * 1000) / 2),
   });
 
-  let mediaLibraryAssetId: string | null = null;
-  const permission = await MediaLibrary.getPermissionsAsync();
-  if (permission.granted) {
-    const asset = await MediaLibrary.createAssetAsync(outputPhoto.uri);
-    mediaLibraryAssetId = asset.id;
+  return saveToGalleryAndDb(outputPhoto.uri, storedVideo.uri, durationMs, timestamp);
+}
+
+/**
+ * Packages a high-res JPEG photo and a recorded MP4 clip into a Google Motion
+ * Photo `.jpg` (auto-cropped to match the video aspect ratio).
+ */
+export async function saveHybridLivePhotoCapture(
+  tempPhotoUri: string,
+  tempVideoUri: string,
+  durationMs = 2000
+): Promise<LivePhotoRecord> {
+  const sourcePhoto = new File(tempPhotoUri);
+  if (!sourcePhoto.exists || sourcePhoto.size === 0) {
+    throw new Error(`Foto hasil tangkapan kosong (${tempPhotoUri}).`);
   }
 
-  const result = db.runSync(
-    `INSERT INTO live_photos (motion_photo_uri, video_uri, media_library_asset_id, duration_ms, created_at)
-     VALUES (?, ?, ?, ?, ?)`,
-    outputPhoto.uri,
-    storedVideo.uri,
-    mediaLibraryAssetId,
-    durationMs,
-    timestamp
-  );
+  const timestamp = Date.now();
+  const baseName = `LIVE_${timestamp}`;
+  const storedVideo = stageVideoFile(tempVideoUri, baseName);
+  const outputPhoto = new File(getLivePhotoDirectory(), `${baseName}.jpg`);
 
-  return {
-    id: Number(result.lastInsertRowId),
-    motionPhotoUri: outputPhoto.uri,
-    videoUri: storedVideo.uri,
-    mediaLibraryAssetId,
-    durationMs,
-    createdAt: timestamp,
-  };
+  await createMotionPhotoAsync(sourcePhoto.uri, storedVideo.uri, outputPhoto.uri, {
+    presentationTimestampUs: 0,
+    matchVideoAspectRatio: true,
+  });
+
+  return saveToGalleryAndDb(outputPhoto.uri, storedVideo.uri, durationMs, timestamp);
 }
 
-/** Returns all captured Live Photos ordered newest first. */
-export function listLivePhotos(): LivePhotoRecord[] {
-  const rows = db.getAllSync<{
-    id: number;
-    motion_photo_uri: string;
-    video_uri: string;
-    media_library_asset_id: string | null;
-    duration_ms: number;
-    created_at: number;
-  }>('SELECT * FROM live_photos ORDER BY created_at DESC');
-
-  return rows.map((row) => ({
-    id: row.id,
-    motionPhotoUri: row.motion_photo_uri,
-    videoUri: row.video_uri,
-    mediaLibraryAssetId: row.media_library_asset_id,
-    durationMs: row.duration_ms,
-    createdAt: row.created_at,
-  }));
-}
-
-/** Deletes a Live Photo record and its local files (keeps system gallery copy if any). */
+/** Deletes a Live Photo record and its local files (keeps system gallery copy). */
 export function deleteLivePhoto(id: number): void {
-  const row = db.getFirstSync<{ motion_photo_uri: string; video_uri: string }>(
-    'SELECT motion_photo_uri, video_uri FROM live_photos WHERE id = ?',
-    id
-  );
+  const removed = removeLivePhotoRecord(id);
+  if (!removed) return;
 
-  if (row) {
+  for (const uri of [removed.motionPhotoUri, removed.videoUri]) {
     try {
-      const photoFile = new File(row.motion_photo_uri);
-      if (photoFile.exists) photoFile.delete();
-    } catch {
-      // Ignore cleanup errors for missing files
-    }
-    try {
-      const videoFile = new File(row.video_uri);
-      if (videoFile.exists) videoFile.delete();
+      const file = new File(uri);
+      if (file.exists) file.delete();
     } catch {
       // Ignore cleanup errors for missing files
     }
   }
-
-  db.runSync('DELETE FROM live_photos WHERE id = ?', id);
 }
-
