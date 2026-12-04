@@ -1,180 +1,119 @@
 import { Image } from 'expo-image';
-import { SymbolView } from 'expo-symbols';
-import { Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Alert, FlatList, Pressable, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ExternalLink } from '@/components/external-link';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Collapsible } from '@/components/ui/collapsible';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { GalleryHeader } from '@/components/gallery/GalleryHeader';
+import { galleryScreenStyles as styles } from '@/components/gallery/galleryScreen.styles';
+import { LivePhotoViewerModal } from '@/components/gallery/LivePhotoViewerModal';
+import { VideoCoverPickerModal } from '@/components/gallery/VideoCoverPickerModal';
+import { scanDeviceMotionPhotos } from '@/services/galleryScanner';
+import { deleteLivePhoto, deleteLivePhotos, listLivePhotos } from '@/services/livePhotoStorage';
+import type { LivePhotoRecord } from '@/types/livePhoto';
 
-export default function TabTwoScreen() {
-  const safeAreaInsets = useSafeAreaInsets();
-  const insets = {
-    ...safeAreaInsets,
-    bottom: safeAreaInsets.bottom + BottomTabInset + Spacing.three,
+export default function GalleryScreen() {
+  const [photos, setPhotos] = useState<LivePhotoRecord[]>([]);
+  const [selected, setSelected] = useState<LivePhotoRecord | null>(null);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [scanning, setScanning] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
+
+  const selectionMode = selectedIds.length > 0;
+  const loadPhotos = useCallback(() => setPhotos(listLivePhotos()), []);
+
+  useFocusEffect(useCallback(() => { loadPhotos(); }, [loadPhotos]));
+
+  const toggleSelect = (id: number) =>
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+
+  const handleScanGallery = async () => {
+    if (scanning) return;
+    setScanning(true);
+    try {
+      const res = await scanDeviceMotionPhotos(60);
+      loadPhotos();
+      Alert.alert(
+        'Pindai Selesai',
+        res.imported > 0
+          ? `Ditemukan ${res.imported} Live Photo baru (dari ${res.scanned} foto dicek).`
+          : `Tidak ada Live Photo baru (${res.scanned} foto dicek).`
+      );
+    } catch {
+      Alert.alert('Gagal Memindai', 'Tidak bisa membaca foto dari galeri HP.');
+    } finally {
+      setScanning(false);
+    }
   };
-  const theme = useTheme();
 
-  const contentPlatformStyle = Platform.select({
-    android: {
-      paddingTop: insets.top,
-      paddingLeft: insets.left,
-      paddingRight: insets.right,
-      paddingBottom: insets.bottom,
-    },
-    web: {
-      paddingTop: Spacing.six,
-      paddingBottom: Spacing.four,
-    },
-  });
+  const handleBatchDelete = () => {
+    Alert.alert(`Hapus ${selectedIds.length} Live Photo?`, 'Foto terpilih akan dihapus dari aplikasi dan galeri HP.', [
+      { text: 'Batal', style: 'cancel' },
+      {
+        text: 'Hapus', style: 'destructive',
+        onPress: async () => { await deleteLivePhotos(selectedIds); setSelectedIds([]); loadPhotos(); },
+      },
+    ]);
+  };
 
   return (
-    <ScrollView
-      style={[styles.scrollView, { backgroundColor: theme.background }]}
-      contentInset={insets}
-      contentContainerStyle={[styles.contentContainer, contentPlatformStyle]}>
-      <ThemedView style={styles.container}>
-        <ThemedView style={styles.titleContainer}>
-          <ThemedText type="subtitle">Explore</ThemedText>
-          <ThemedText style={styles.centerText} themeColor="textSecondary">
-            This starter app includes example{'\n'}code to help you get started.
-          </ThemedText>
+    <SafeAreaView style={styles.container}>
+      <GalleryHeader
+        totalCount={photos.length}
+        selectedCount={selectedIds.length}
+        scanning={scanning}
+        onCancelSelection={() => setSelectedIds([])}
+        onBatchDelete={handleBatchDelete}
+        onScanGallery={handleScanGallery}
+        onImportVideo={() => setShowImportModal(true)}
+      />
 
-          <ExternalLink href="https://docs.expo.dev" asChild>
-            <Pressable style={({ pressed }) => pressed && styles.pressed}>
-              <ThemedView type="backgroundElement" style={styles.linkButton}>
-                <ThemedText type="link">Expo documentation</ThemedText>
-                <SymbolView
-                  tintColor={theme.text}
-                  name={{ ios: 'arrow.up.right.square', android: 'link', web: 'link' }}
-                  size={12}
-                />
-              </ThemedView>
-            </Pressable>
-          </ExternalLink>
-        </ThemedView>
+      {photos.length === 0 ? (
+        <View style={styles.emptyState}>
+          <Text style={styles.emptyTitle}>Belum Ada Live Photo</Text>
+          <Text style={styles.emptySubtitle}>
+            Tekan &ldquo;Pindai HP&rdquo; untuk membaca Live Photo dari galeri bawaan, atau rekam dari Kamera.
+          </Text>
+        </View>
+      ) : (
+        <FlatList
+          data={photos}
+          keyExtractor={(item) => String(item.id)}
+          numColumns={3}
+          columnWrapperStyle={styles.gridRow}
+          contentContainerStyle={styles.gridContent}
+          renderItem={({ item }) => {
+            const isPicked = selectedIds.includes(item.id);
+            return (
+              <Pressable
+                style={styles.gridItem}
+                onLongPress={() => toggleSelect(item.id)}
+                onPress={() => (selectionMode ? toggleSelect(item.id) : setSelected(item))}>
+                <Image source={{ uri: item.motionPhotoUri }} style={styles.gridImage} contentFit="cover" />
+                {isPicked ? <View style={styles.selectedOverlay} /> : null}
+                <View style={styles.gridBadge}><Text style={styles.gridBadgeText}>LIVE</Text></View>
+                {selectionMode ? (
+                  <View style={[styles.checkCircle, isPicked && styles.checkCircleActive]}>
+                    {isPicked ? <Text style={styles.checkMark}>✓</Text> : null}
+                  </View>
+                ) : null}
+              </Pressable>
+            );
+          }}
+        />
+      )}
 
-        <ThemedView style={styles.sectionsWrapper}>
-          <Collapsible title="File-based routing">
-            <ThemedText type="small">
-              This app has two screens: <ThemedText type="code">src/app/index.tsx</ThemedText> and{' '}
-              <ThemedText type="code">src/app/explore.tsx</ThemedText>
-            </ThemedText>
-            <ThemedText type="small">
-              The layout file in <ThemedText type="code">src/app/_layout.tsx</ThemedText> sets up
-              the tab navigator.
-            </ThemedText>
-            <ExternalLink href="https://docs.expo.dev/router/introduction">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
+      <LivePhotoViewerModal
+        item={selected}
+        onClose={() => setSelected(null)}
+        onDelete={async (id) => { await deleteLivePhoto(id); setSelected(null); loadPhotos(); }}
+      />
 
-          <Collapsible title="Android, iOS, and web support">
-            <ThemedView type="backgroundElement" style={styles.collapsibleContent}>
-              <ThemedText type="small">
-                You can open this project on Android, iOS, and the web. To open the web version,
-                press <ThemedText type="smallBold">w</ThemedText> in the terminal running this
-                project.
-              </ThemedText>
-              <Image
-                source={require('@/assets/images/tutorial-web.png')}
-                style={styles.imageTutorial}
-              />
-            </ThemedView>
-          </Collapsible>
-
-          <Collapsible title="Images">
-            <ThemedText type="small">
-              For static images, you can use the <ThemedText type="code">@2x</ThemedText> and{' '}
-              <ThemedText type="code">@3x</ThemedText> suffixes to provide files for different
-              screen densities.
-            </ThemedText>
-            <Image source={require('@/assets/images/react-logo.png')} style={styles.imageReact} />
-            <ExternalLink href="https://reactnative.dev/docs/images">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
-
-          <Collapsible title="Light and dark mode components">
-            <ThemedText type="small">
-              This template has light and dark mode support. The{' '}
-              <ThemedText type="code">useColorScheme()</ThemedText> hook lets you inspect what the
-              user&apos;s current color scheme is, and so you can adjust UI colors accordingly.
-            </ThemedText>
-            <ExternalLink href="https://docs.expo.dev/develop/user-interface/color-themes/">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
-
-          <Collapsible title="Animations">
-            <ThemedText type="small">
-              This template includes an example of an animated component. The{' '}
-              <ThemedText type="code">src/components/ui/collapsible.tsx</ThemedText> component uses
-              the powerful <ThemedText type="code">react-native-reanimated</ThemedText> library to
-              animate opening this hint.
-            </ThemedText>
-          </Collapsible>
-        </ThemedView>
-        {Platform.OS === 'web' && <WebBadge />}
-      </ThemedView>
-    </ScrollView>
+      <VideoCoverPickerModal
+        visible={showImportModal}
+        onClose={() => setShowImportModal(false)}
+        onImported={loadPhotos}
+      />
+    </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  scrollView: {
-    flex: 1,
-  },
-  contentContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-  },
-  container: {
-    maxWidth: MaxContentWidth,
-    flexGrow: 1,
-  },
-  titleContainer: {
-    gap: Spacing.three,
-    alignItems: 'center',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.six,
-  },
-  centerText: {
-    textAlign: 'center',
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  linkButton: {
-    flexDirection: 'row',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
-    justifyContent: 'center',
-    gap: Spacing.one,
-    alignItems: 'center',
-  },
-  sectionsWrapper: {
-    gap: Spacing.five,
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.three,
-  },
-  collapsibleContent: {
-    alignItems: 'center',
-  },
-  imageTutorial: {
-    width: '100%',
-    aspectRatio: 296 / 171,
-    borderRadius: Spacing.three,
-    marginTop: Spacing.two,
-  },
-  imageReact: {
-    width: 100,
-    height: 100,
-    alignSelf: 'center',
-  },
-});

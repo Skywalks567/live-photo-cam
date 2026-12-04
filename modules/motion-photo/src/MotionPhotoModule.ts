@@ -1,15 +1,7 @@
 import { requireNativeModule } from 'expo-modules-core';
 
 export interface CreateMotionPhotoOptions {
-  /**
-   * Microseconds into the video where the primary photo frame is represented.
-   * Defaults to 500000 (0.5s).
-   */
   presentationTimestampUs?: number;
-  /**
-   * When true, center-crops the photo to match the video's display aspect ratio
-   * before embedding XMP metadata and appending the video.
-   */
   matchVideoAspectRatio?: boolean;
 }
 
@@ -20,8 +12,14 @@ export interface CreateMotionPhotoResult {
 }
 
 interface MotionPhotoNativeModule {
+  trashMediaAssetsAsync(assetUris: string[]): Promise<boolean>;
   createMotionPhotoAsync(
     photoUri: string,
+    videoUri: string,
+    outputUri: string,
+    options?: CreateMotionPhotoOptions
+  ): Promise<CreateMotionPhotoResult>;
+  createMotionPhotoFromVideoAsync(
     videoUri: string,
     outputUri: string,
     options?: CreateMotionPhotoOptions
@@ -30,11 +28,11 @@ interface MotionPhotoNativeModule {
 
 const MotionPhotoNative = requireNativeModule<MotionPhotoNativeModule>('MotionPhoto');
 
-/**
- * Packages a JPEG photo and an MP4 video into a Google Motion Photo v1.0 `.jpg` file
- * with embedded XMP (`GCamera:MotionPhoto` + `Container:Directory`) metadata.
- */
-export async function createMotionPhotoAsync(
+export function trashMediaAssetsAsync(assetUris: string[]): Promise<boolean> {
+  return MotionPhotoNative.trashMediaAssetsAsync(assetUris);
+}
+
+export function createMotionPhotoAsync(
   photoUri: string,
   videoUri: string,
   outputUri: string,
@@ -43,3 +41,10 @@ export async function createMotionPhotoAsync(
   return MotionPhotoNative.createMotionPhotoAsync(photoUri, videoUri, outputUri, options);
 }
 
+export function createMotionPhotoFromVideoAsync(
+  videoUri: string,
+  outputUri: string,
+  options?: CreateMotionPhotoOptions
+): Promise<CreateMotionPhotoResult> {
+  return MotionPhotoNative.createMotionPhotoFromVideoAsync(videoUri, outputUri, options);
+}

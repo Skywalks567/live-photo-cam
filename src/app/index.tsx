@@ -1,98 +1,105 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+import * as MediaLibrary from 'expo-media-library';
+import { router } from 'expo-router';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Camera, useCameraPermission, useMicrophonePermission } from 'react-native-vision-camera';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { CameraBottomBar } from '@/components/camera/CameraControls';
+import { CameraTopBar } from '@/components/camera/CameraTopBar';
+import { CaptureReviewModal } from '@/components/camera/CaptureReviewModal';
+import { PermissionPrompt } from '@/components/camera/PermissionPrompt';
+import { ViewfinderOverlay } from '@/components/camera/ViewfinderOverlay';
+import { useLivePhotoCamera } from '@/hooks/useLivePhotoCamera';
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
+export default function CameraScreen() {
+  const cameraPerm = useCameraPermission();
+  const micPerm = useMicrophonePermission();
+  const [mediaPermission, requestMediaPermission] = MediaLibrary.usePermissions();
+  const cam = useLivePhotoCamera();
+
+  const requestAllPermissions = async () => {
+    await cameraPerm.requestPermission();
+    await micPerm.requestPermission();
+    await requestMediaPermission();
+  };
+
+  if (!mediaPermission) {
+    return <View style={styles.centered}><ActivityIndicator size="large" color="#ffffff" /></View>;
   }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+
+  const allGranted = cameraPerm.hasPermission && micPerm.hasPermission && mediaPermission.granted;
+  if (!allGranted) return <PermissionPrompt onRequestPermissions={requestAllPermissions} />;
+
+  const activeExposure =
+    cam.cameraReady && cam.nightMode && cam.device?.supportsExposureBias
+      ? Math.min(1.5, cam.device.maxExposureBias)
+      : undefined;
+  const activeTorch =
+    cam.cameraReady && cam.isActive && cam.device?.hasTorch
+      ? (cam.torch ? 'on' : 'off')
+      : undefined;
+  const activeConstraints =
+    cam.facing === 'back' && !cam.nightMode ? [{ fps: cam.targetFps }] : undefined;
+
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      <CameraTopBar
+        torch={cam.torch} nightMode={cam.nightMode} showGrid={cam.showGrid}
+        durationSeconds={cam.durationSeconds} isRecording={cam.isRecording} busy={cam.isRecording}
+        onToggleTorch={cam.toggleTorch} onToggleNightMode={cam.toggleNightMode} onToggleGrid={cam.toggleGrid}
+      />
 
-export default function HomeScreen() {
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
-
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
+      <View style={styles.viewfinderWrapper}>
+        <View style={styles.viewfinderFrame}>
+          {cam.device ? (
+            <Camera
+              style={styles.camera} device={cam.device}
+              isActive={cam.isActive && !cam.pendingCapture}
+              outputs={[cam.photoOutput, cam.videoOutput]}
+              constraints={activeConstraints}
+              zoom={cam.zoom} exposure={activeExposure}
+              torchMode={activeTorch} enableNativeTapToFocusGesture resizeMode="cover"
+              onPreviewStarted={cam.onCameraReady} onError={cam.onCameraError}
+            />
+          ) : (
+            <View style={styles.centered}><ActivityIndicator color="#bfdbfe" /></View>
+          )}
+          <ViewfinderOverlay
+            showGrid={cam.showGrid} targetFps={cam.targetFps} nightMode={cam.nightMode}
+            zoom={cam.zoom} disabled={cam.isRecording} onSelectZoom={cam.setZoom}
           />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
+        </View>
+      </View>
 
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+      <CameraBottomBar
+        targetFps={cam.targetFps} nightMode={cam.nightMode} durationSeconds={cam.durationSeconds}
+        cameraReady={cam.cameraReady} isRecording={cam.isRecording} latestPhoto={cam.latestPhoto}
+        photoCount={cam.photoCount} statusMessage={cam.statusMessage}
+        onSelectDuration={cam.setDurationSeconds} onSelectFps={cam.setTargetFps}
+        onFlipCamera={cam.flipCamera} onOpenGallery={() => router.push('/explore')}
+        onCapture={cam.handleCapture}
+      />
+
+      <CaptureReviewModal
+        capture={cam.pendingCapture} saving={cam.savingReview}
+        onDiscard={cam.discardReview} onSave={cam.saveReview}
+      />
+      {cam.screenFlash ? <View style={styles.screenFlash} pointerEvents="none" /> : null}
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
+  container: { flex: 1, backgroundColor: '#0b1120', justifyContent: 'space-between' },
+  centered: { flex: 1, backgroundColor: '#0b1120', alignItems: 'center', justifyContent: 'center' },
+  viewfinderWrapper: { flex: 1, paddingHorizontal: 12, paddingVertical: 4 },
+  viewfinderFrame: {
+    flex: 1, width: '100%', borderRadius: 20, overflow: 'hidden',
+    backgroundColor: '#111827', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.2)',
   },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
-  },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
-  },
-  title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+  camera: { flex: 1 },
+  screenFlash: {
+    position: 'absolute', top: 0, right: 0, bottom: 0, left: 0,
+    backgroundColor: '#ffffff', opacity: 0.95, zIndex: 999,
   },
 });
