@@ -5,9 +5,10 @@ export interface LivePhotoRecord {
   mediaLibraryAssetId: string | null;
   durationMs: number;
   createdAt: number;
+  isFavorite: boolean;
 }
 
-export type CaptureStrategy = 'hybrid' | 'video';
+export type GalleryFilter = 'all' | '3s' | '2s' | '1.5s' | 'favorites';
 
 export type LiveDurationOption = 1.5 | 2 | 3;
 

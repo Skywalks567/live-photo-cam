@@ -1,53 +1,69 @@
-import { Dimensions, StyleSheet } from 'react-native';
-
-const NUM_COLUMNS = 3;
-const GRID_GAP = 2;
-const ITEM_SIZE =
-  (Dimensions.get('window').width - GRID_GAP * (NUM_COLUMNS - 1)) / NUM_COLUMNS;
+import { StyleSheet } from 'react-native';
 
 export const galleryScreenStyles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#09090b' },
-  header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 16, paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#27272a',
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#0b1120',
   },
-  headerTitle: { color: '#ffffff', fontSize: 17, fontWeight: '700' },
-  backButton: { paddingVertical: 4, paddingRight: 8 },
-  backText: { color: '#bfdbfe', fontSize: 14, fontWeight: '600' },
-  scanButton: {
-    backgroundColor: '#bfdbfe', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14,
+  listContent: {
+    paddingHorizontal: 16,
+    paddingBottom: 100,
   },
-  scanText: { color: '#0f172a', fontSize: 12, fontWeight: '700' },
-  deleteButton: {
-    backgroundColor: '#ef4444', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14,
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 14,
+    marginBottom: 10,
   },
-  deleteButtonDisabled: { opacity: 0.45 },
-  deleteButtonText: { color: '#ffffff', fontSize: 12, fontWeight: '700' },
-  emptyState: {
-    flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, gap: 10,
+  sectionTitle: {
+    color: '#f8fafc',
+    fontSize: 17,
+    fontWeight: '700',
   },
-  emptyTitle: { color: '#ffffff', fontSize: 18, fontWeight: '700' },
-  emptySubtitle: { color: '#a1a1aa', fontSize: 14, textAlign: 'center', lineHeight: 20 },
-  gridContent: { paddingBottom: 24 },
-  gridRow: { gap: GRID_GAP, marginBottom: GRID_GAP },
-  gridItem: { width: ITEM_SIZE, height: ITEM_SIZE, backgroundColor: '#18181b' },
-  gridImage: { width: '100%', height: '100%' },
-  selectedOverlay: {
-    position: 'absolute', top: 0, right: 0, bottom: 0, left: 0,
-    backgroundColor: 'rgba(191, 219, 254, 0.25)', borderWidth: 2.5, borderColor: '#bfdbfe',
+  sectionMeta: {
+    color: '#94a3b8',
+    fontSize: 12,
+    fontWeight: '500',
   },
-  checkCircle: {
-    position: 'absolute', top: 6, right: 6, width: 22, height: 22, borderRadius: 11,
-    borderWidth: 1.5, borderColor: '#ffffff', backgroundColor: 'rgba(0, 0, 0, 0.45)',
-    alignItems: 'center', justifyContent: 'center',
+  gridRow: {
+    justifyContent: 'space-between',
+    marginBottom: 12,
   },
-  checkCircleActive: { backgroundColor: '#bfdbfe', borderColor: '#bfdbfe' },
-  checkMark: { color: '#0f172a', fontSize: 12, fontWeight: '800' },
-  gridBadge: {
-    position: 'absolute', top: 6, left: 6, backgroundColor: 'rgba(0, 0, 0, 0.65)',
-    paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6,
+  emptyBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 64,
+    gap: 8,
   },
-  gridBadgeText: { color: '#facc15', fontSize: 10, fontWeight: '700' },
+  emptyTitle: {
+    color: '#e2e8f0',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  emptySubtitle: {
+    color: '#94a3b8',
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  ctaContainer: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    bottom: 20,
+  },
+  ctaButton: {
+    height: 50,
+    borderRadius: 999,
+    backgroundColor: '#bfdbfe',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  ctaText: {
+    color: '#0b1120',
+    fontSize: 15,
+    fontWeight: '700',
+  },
 });
-
