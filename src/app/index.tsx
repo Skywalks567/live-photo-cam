@@ -34,56 +34,46 @@ export default function CameraScreen() {
   const allGranted = cameraPerm.hasPermission && micPerm.hasPermission && mediaPermission.granted;
   if (!allGranted) return <PermissionPrompt onRequestPermissions={requestAllPermissions} />;
 
+  const activeExposure =
+    cam.cameraReady && cam.nightMode && cam.device?.supportsExposureBias
+      ? Math.min(1.5, cam.device.maxExposureBias)
+      : undefined;
+  const activeTorch =
+    cam.cameraReady && cam.isActive && cam.torch && cam.facing === 'back' ? 'on' : undefined;
+
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <CameraTopBar
-        facing={cam.facing}
-        torch={cam.torch}
-        showGrid={cam.showGrid}
-        durationSeconds={cam.durationSeconds}
-        isRecording={cam.isRecording}
-        busy={cam.isRecording}
-        onToggleTorch={cam.toggleTorch}
-        onToggleGrid={cam.toggleGrid}
+        facing={cam.facing} torch={cam.torch} showGrid={cam.showGrid}
+        durationSeconds={cam.durationSeconds} isRecording={cam.isRecording} busy={cam.isRecording}
+        onToggleTorch={cam.toggleTorch} onToggleGrid={cam.toggleGrid}
       />
 
       <View style={styles.viewfinderWrapper}>
         <View style={styles.viewfinderFrame}>
           {cam.device ? (
             <Camera
-              style={styles.camera}
-              device={cam.device}
+              style={styles.camera} device={cam.device}
               isActive={cam.isActive && !cam.pendingCapture}
               outputs={[cam.photoOutput, cam.videoOutput]}
-              constraints={[{ fps: cam.targetFps }]}
-              zoom={cam.zoom}
-              torchMode={
-                cam.cameraReady && cam.isActive && cam.torch && cam.facing === 'back'
-                  ? 'on'
-                  : undefined
-              }
-              enableNativeTapToFocusGesture={true}
-              resizeMode="cover"
-              onPreviewStarted={cam.onCameraReady}
-              onError={cam.onCameraError}
+              constraints={[{ fps: cam.nightMode ? 30 : cam.targetFps }]}
+              zoom={cam.zoom} exposure={activeExposure}
+              torchMode={activeTorch} enableNativeTapToFocusGesture resizeMode="cover"
+              onPreviewStarted={cam.onCameraReady} onError={cam.onCameraError}
             />
           ) : (
-            <View style={styles.centered}>
-              <ActivityIndicator color="#bfdbfe" />
-            </View>
+            <View style={styles.centered}><ActivityIndicator color="#bfdbfe" /></View>
           )}
           <ViewfinderOverlay
-            showGrid={cam.showGrid}
-            targetFps={cam.targetFps}
-            zoom={cam.zoom}
-            disabled={cam.isRecording}
-            onSelectZoom={cam.setZoom}
+            showGrid={cam.showGrid} targetFps={cam.targetFps} nightMode={cam.nightMode}
+            zoom={cam.zoom} disabled={cam.isRecording} onSelectZoom={cam.setZoom}
           />
         </View>
       </View>
 
       <CameraBottomBar
         targetFps={cam.targetFps}
+        nightMode={cam.nightMode}
         durationSeconds={cam.durationSeconds}
         cameraReady={cam.cameraReady}
         isRecording={cam.isRecording}
@@ -92,6 +82,7 @@ export default function CameraScreen() {
         statusMessage={cam.statusMessage}
         onSelectDuration={cam.setDurationSeconds}
         onSelectFps={cam.setTargetFps}
+        onToggleNightMode={cam.toggleNightMode}
         onFlipCamera={cam.flipCamera}
         onOpenGallery={() => router.push('/explore')}
         onCapture={cam.handleCapture}

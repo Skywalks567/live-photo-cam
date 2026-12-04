@@ -8,6 +8,7 @@ const DURATION_OPTIONS: LiveDurationOption[] = [1.5, 2, 3];
 
 interface CameraBottomBarProps {
   targetFps: TargetFpsOption;
+  nightMode: boolean;
   durationSeconds: LiveDurationOption;
   cameraReady: boolean;
   isRecording: boolean;
@@ -16,15 +17,16 @@ interface CameraBottomBarProps {
   statusMessage: string | null;
   onSelectDuration: (d: LiveDurationOption) => void;
   onSelectFps: (fps: TargetFpsOption) => void;
+  onToggleNightMode: () => void;
   onFlipCamera: () => void;
   onOpenGallery: () => void;
   onCapture: () => void;
 }
 
 export function CameraBottomBar({
-  targetFps, durationSeconds, cameraReady, isRecording,
+  targetFps, nightMode, durationSeconds, cameraReady, isRecording,
   latestPhoto, photoCount, statusMessage,
-  onSelectDuration, onSelectFps, onFlipCamera, onOpenGallery, onCapture,
+  onSelectDuration, onSelectFps, onToggleNightMode, onFlipCamera, onOpenGallery, onCapture,
 }: CameraBottomBarProps) {
   return (
     <View>
@@ -89,21 +91,23 @@ export function CameraBottomBar({
         </View>
 
         <View style={styles.modeBar}>
+          {([30, 60] as TargetFpsOption[]).map((fps) => {
+            const active = !nightMode && targetFps === fps;
+            return (
+              <Pressable
+                key={fps}
+                style={[styles.modeTab, active && styles.modeTabActive]}
+                onPress={() => { if (nightMode) onToggleNightMode(); onSelectFps(fps); }}
+                disabled={isRecording}>
+                <Text style={[styles.modeTabText, active && styles.modeTabTextActive]}>{fps} FPS</Text>
+              </Pressable>
+            );
+          })}
           <Pressable
-            style={[styles.modeTab, targetFps === 30 && styles.modeTabActive]}
-            onPress={() => onSelectFps(30)}
+            style={[styles.modeTab, nightMode && styles.modeTabActive]}
+            onPress={onToggleNightMode}
             disabled={isRecording}>
-            <Text style={[styles.modeTabText, targetFps === 30 && styles.modeTabTextActive]}>
-              30 FPS
-            </Text>
-          </Pressable>
-          <Pressable
-            style={[styles.modeTab, targetFps === 60 && styles.modeTabActive]}
-            onPress={() => onSelectFps(60)}
-            disabled={isRecording}>
-            <Text style={[styles.modeTabText, targetFps === 60 && styles.modeTabTextActive]}>
-              60 FPS
-            </Text>
+            <Text style={[styles.modeTabText, nightMode && styles.modeTabTextActive]}>🌙 Malam</Text>
           </Pressable>
         </View>
       </View>

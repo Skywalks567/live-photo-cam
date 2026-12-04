@@ -12,6 +12,7 @@ const ZOOM_PRESETS: ZoomPreset[] = [
 interface ViewfinderOverlayProps {
   showGrid: boolean;
   targetFps: TargetFpsOption;
+  nightMode: boolean;
   zoom: number;
   disabled: boolean;
   onSelectZoom: (value: number) => void;
@@ -20,6 +21,7 @@ interface ViewfinderOverlayProps {
 export function ViewfinderOverlay({
   showGrid,
   targetFps,
+  nightMode,
   zoom,
   disabled,
   onSelectZoom,
@@ -36,7 +38,9 @@ export function ViewfinderOverlay({
       ) : null}
 
       <View style={styles.badge} pointerEvents="none">
-        <Text style={styles.badgeText}>VisionCamera • {targetFps}fps</Text>
+        <Text style={styles.badgeText}>
+          {nightMode ? 'Malam • 30fps' : `VisionCamera • ${targetFps}fps`}
+        </Text>
       </View>
 
       <View style={styles.reticle} pointerEvents="none">

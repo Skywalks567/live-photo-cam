@@ -20,6 +20,7 @@ export function useLivePhotoCamera() {
   const [facing, setFacing] = useState<'back' | 'front'>('back');
   const [torch, setTorch] = useState(false);
   const [targetFps, setTargetFps] = useState<TargetFpsOption>(30);
+  const [nightMode, setNightMode] = useState(false);
   const [durationSeconds, setDurationSeconds] = useState<LiveDurationOption>(2);
   const [zoom, setZoom] = useState(1);
   const [showGrid, setShowGrid] = useState(true);
@@ -99,18 +100,17 @@ export function useLivePhotoCamera() {
   };
 
   return {
-    device, photoOutput, videoOutput, facing, torch, targetFps, durationSeconds,
+    device, photoOutput, videoOutput, facing, torch, targetFps, nightMode, durationSeconds,
     zoom, showGrid, isActive, cameraReady, isRecording, pendingCapture, savingReview,
     latestPhoto, photoCount, statusMessage,
     onCameraReady: () => setCameraReady(true),
     onCameraError: (err: Error) => {
-      if (err.message.includes('Camera is not active') || err.message.includes('OperationCanceledException')) {
-        return;
-      }
+      if (err.message.includes('Camera is not active') || err.message.includes('OperationCanceledException')) return;
       setStatusMessage(err.message.split('\n')[0]);
     },
     toggleTorch: () => setTorch((p) => !p),
     toggleGrid: () => setShowGrid((p) => !p),
+    toggleNightMode: () => setNightMode((p) => !p),
     setTargetFps, setDurationSeconds, setZoom,
     flipCamera: () => { setZoom(1); setCameraReady(false); setFacing((p) => (p === 'back' ? 'front' : 'back')); },
     handleCapture,
