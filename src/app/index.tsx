@@ -2,11 +2,7 @@ import * as MediaLibrary from 'expo-media-library';
 import { router } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  Camera,
-  useCameraPermission,
-  useMicrophonePermission,
-} from 'react-native-vision-camera';
+import { Camera, useCameraPermission, useMicrophonePermission } from 'react-native-vision-camera';
 
 import { CameraBottomBar } from '@/components/camera/CameraControls';
 import { CameraTopBar } from '@/components/camera/CameraTopBar';
@@ -39,14 +35,18 @@ export default function CameraScreen() {
       ? Math.min(1.5, cam.device.maxExposureBias)
       : undefined;
   const activeTorch =
-    cam.cameraReady && cam.isActive && cam.torch && cam.facing === 'back' ? 'on' : undefined;
+    cam.cameraReady && cam.isActive && cam.device?.hasTorch
+      ? (cam.torch ? 'on' : 'off')
+      : undefined;
+  const activeConstraints =
+    cam.facing === 'back' && !cam.nightMode ? [{ fps: cam.targetFps }] : undefined;
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <CameraTopBar
-        facing={cam.facing} torch={cam.torch} showGrid={cam.showGrid}
+        torch={cam.torch} nightMode={cam.nightMode} showGrid={cam.showGrid}
         durationSeconds={cam.durationSeconds} isRecording={cam.isRecording} busy={cam.isRecording}
-        onToggleTorch={cam.toggleTorch} onToggleGrid={cam.toggleGrid}
+        onToggleTorch={cam.toggleTorch} onToggleNightMode={cam.toggleNightMode} onToggleGrid={cam.toggleGrid}
       />
 
       <View style={styles.viewfinderWrapper}>
@@ -56,7 +56,7 @@ export default function CameraScreen() {
               style={styles.camera} device={cam.device}
               isActive={cam.isActive && !cam.pendingCapture}
               outputs={[cam.photoOutput, cam.videoOutput]}
-              constraints={[{ fps: cam.nightMode ? 30 : cam.targetFps }]}
+              constraints={activeConstraints}
               zoom={cam.zoom} exposure={activeExposure}
               torchMode={activeTorch} enableNativeTapToFocusGesture resizeMode="cover"
               onPreviewStarted={cam.onCameraReady} onError={cam.onCameraError}
@@ -72,28 +72,19 @@ export default function CameraScreen() {
       </View>
 
       <CameraBottomBar
-        targetFps={cam.targetFps}
-        nightMode={cam.nightMode}
-        durationSeconds={cam.durationSeconds}
-        cameraReady={cam.cameraReady}
-        isRecording={cam.isRecording}
-        latestPhoto={cam.latestPhoto}
-        photoCount={cam.photoCount}
-        statusMessage={cam.statusMessage}
-        onSelectDuration={cam.setDurationSeconds}
-        onSelectFps={cam.setTargetFps}
-        onToggleNightMode={cam.toggleNightMode}
-        onFlipCamera={cam.flipCamera}
-        onOpenGallery={() => router.push('/explore')}
+        targetFps={cam.targetFps} nightMode={cam.nightMode} durationSeconds={cam.durationSeconds}
+        cameraReady={cam.cameraReady} isRecording={cam.isRecording} latestPhoto={cam.latestPhoto}
+        photoCount={cam.photoCount} statusMessage={cam.statusMessage}
+        onSelectDuration={cam.setDurationSeconds} onSelectFps={cam.setTargetFps}
+        onFlipCamera={cam.flipCamera} onOpenGallery={() => router.push('/explore')}
         onCapture={cam.handleCapture}
       />
 
       <CaptureReviewModal
-        capture={cam.pendingCapture}
-        saving={cam.savingReview}
-        onDiscard={cam.discardReview}
-        onSave={cam.saveReview}
+        capture={cam.pendingCapture} saving={cam.savingReview}
+        onDiscard={cam.discardReview} onSave={cam.saveReview}
       />
+      {cam.screenFlash ? <View style={styles.screenFlash} pointerEvents="none" /> : null}
     </SafeAreaView>
   );
 }
@@ -107,4 +98,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#111827', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.2)',
   },
   camera: { flex: 1 },
+  screenFlash: {
+    position: 'absolute', top: 0, right: 0, bottom: 0, left: 0,
+    backgroundColor: '#ffffff', opacity: 0.95, zIndex: 999,
+  },
 });

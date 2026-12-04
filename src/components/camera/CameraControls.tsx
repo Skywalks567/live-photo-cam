@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
@@ -17,7 +18,6 @@ interface CameraBottomBarProps {
   statusMessage: string | null;
   onSelectDuration: (d: LiveDurationOption) => void;
   onSelectFps: (fps: TargetFpsOption) => void;
-  onToggleNightMode: () => void;
   onFlipCamera: () => void;
   onOpenGallery: () => void;
   onCapture: () => void;
@@ -26,7 +26,7 @@ interface CameraBottomBarProps {
 export function CameraBottomBar({
   targetFps, nightMode, durationSeconds, cameraReady, isRecording,
   latestPhoto, photoCount, statusMessage,
-  onSelectDuration, onSelectFps, onToggleNightMode, onFlipCamera, onOpenGallery, onCapture,
+  onSelectDuration, onSelectFps, onFlipCamera, onOpenGallery, onCapture,
 }: CameraBottomBarProps) {
   return (
     <View>
@@ -45,6 +45,21 @@ export function CameraBottomBar({
             </Pressable>
           );
         })}
+
+        <View style={styles.fpsSwitch}>
+          {([30, 60] as TargetFpsOption[]).map((fps) => {
+            const active = !nightMode && targetFps === fps;
+            return (
+              <Pressable
+                key={fps}
+                style={[styles.fpsChip, active && styles.fpsChipActive]}
+                onPress={() => onSelectFps(fps)}
+                disabled={isRecording || nightMode}>
+                <Text style={[styles.fpsText, active && styles.fpsTextActive]}>{fps}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
 
       {statusMessage ? (
@@ -59,7 +74,7 @@ export function CameraBottomBar({
             {latestPhoto ? (
               <Image source={{ uri: latestPhoto.motionPhotoUri }} style={styles.thumbImg} contentFit="cover" />
             ) : (
-              <Text style={styles.thumbEmpty}>Galeri</Text>
+              <Ionicons name="images-outline" size={20} color="#94a3b8" />
             )}
             {photoCount > 0 ? (
               <View style={styles.countBadge}>
@@ -85,29 +100,8 @@ export function CameraBottomBar({
             )}
           </Pressable>
 
-          <Pressable style={styles.iconCircle} onPress={onFlipCamera} disabled={isRecording}>
-            <Text style={styles.iconText}>⟲</Text>
-          </Pressable>
-        </View>
-
-        <View style={styles.modeBar}>
-          {([30, 60] as TargetFpsOption[]).map((fps) => {
-            const active = !nightMode && targetFps === fps;
-            return (
-              <Pressable
-                key={fps}
-                style={[styles.modeTab, active && styles.modeTabActive]}
-                onPress={() => { if (nightMode) onToggleNightMode(); onSelectFps(fps); }}
-                disabled={isRecording}>
-                <Text style={[styles.modeTabText, active && styles.modeTabTextActive]}>{fps} FPS</Text>
-              </Pressable>
-            );
-          })}
-          <Pressable
-            style={[styles.modeTab, nightMode && styles.modeTabActive]}
-            onPress={onToggleNightMode}
-            disabled={isRecording}>
-            <Text style={[styles.modeTabText, nightMode && styles.modeTabTextActive]}>🌙 Malam</Text>
+          <Pressable style={styles.flipCircle} onPress={onFlipCamera} disabled={isRecording}>
+            <Ionicons name="camera-reverse-outline" size={22} color="#e2e8f0" />
           </Pressable>
         </View>
       </View>

@@ -12,13 +12,12 @@ import type { PendingCapture } from '@/components/camera/CaptureReviewModal';
 import { listLivePhotos, saveReviewedLivePhoto } from '@/services/livePhotoStorage';
 import type { LiveDurationOption, LivePhotoRecord, TargetFpsOption } from '@/types/livePhoto';
 
-function toFileUri(path: string): string {
-  return path.startsWith('file://') ? path : `file://${path}`;
-}
+const toFileUri = (path: string) => (path.startsWith('file://') ? path : `file://${path}`);
 
 export function useLivePhotoCamera() {
   const [facing, setFacing] = useState<'back' | 'front'>('back');
   const [torch, setTorch] = useState(false);
+  const [screenFlash, setScreenFlash] = useState(false);
   const [targetFps, setTargetFps] = useState<TargetFpsOption>(30);
   const [nightMode, setNightMode] = useState(false);
   const [durationSeconds, setDurationSeconds] = useState<LiveDurationOption>(2);
@@ -53,10 +52,13 @@ export function useLivePhotoCamera() {
 
   const handleCapture = async () => {
     if (!cameraReady || isRecording || !device) return;
+    const useScreenFlash = torch && facing === 'front' && !device.hasFlash;
     try {
       setIsRecording(true);
       setStatusMessage('Memotret foto utama...');
-      const photo = await photoOutput.capturePhoto({ flashMode: torch && facing === 'back' ? 'on' : 'off' }, {});
+      if (useScreenFlash) { setScreenFlash(true); await new Promise((r) => setTimeout(r, 120)); }
+      const photo = await photoOutput.capturePhoto({ flashMode: torch && device.hasFlash ? 'on' : 'off' }, {});
+      setScreenFlash(false);
       const photoPath = await photo.saveToTemporaryFileAsync();
       photo.dispose();
 
@@ -65,10 +67,10 @@ export function useLivePhotoCamera() {
       const videoPath = await new Promise<string>((resolve, reject) => {
         recorder.startRecording((filePath) => resolve(filePath), (err) => reject(err));
       });
-
       setStatusMessage(null);
       setPendingCapture({ photoUri: toFileUri(photoPath), videoUri: toFileUri(videoPath), durationSec: durationSeconds });
     } catch (error) {
+      setScreenFlash(false);
       Alert.alert('Gagal Mengambil Live Photo', error instanceof Error ? error.message : 'Terjadi kesalahan.');
       setStatusMessage(null);
     } finally {
@@ -81,11 +83,8 @@ export function useLivePhotoCamera() {
     setSavingReview(true);
     try {
       const saved = await saveReviewedLivePhoto({
-        coverMode,
-        photoUri: pendingCapture.photoUri,
-        videoUri: pendingCapture.videoUri,
-        coverTimeMs,
-        durationMs: pendingCapture.durationSec * 1000,
+        coverMode, photoUri: pendingCapture.photoUri, videoUri: pendingCapture.videoUri,
+        coverTimeMs, durationMs: pendingCapture.durationSec * 1000,
       });
       setLatestPhoto(saved);
       setPhotoCount((c) => c + 1);
@@ -100,9 +99,9 @@ export function useLivePhotoCamera() {
   };
 
   return {
-    device, photoOutput, videoOutput, facing, torch, targetFps, nightMode, durationSeconds,
-    zoom, showGrid, isActive, cameraReady, isRecording, pendingCapture, savingReview,
-    latestPhoto, photoCount, statusMessage,
+    device, photoOutput, videoOutput, facing, torch, screenFlash, targetFps, nightMode,
+    durationSeconds, zoom, showGrid, isActive, cameraReady, isRecording, pendingCapture,
+    savingReview, latestPhoto, photoCount, statusMessage,
     onCameraReady: () => setCameraReady(true),
     onCameraError: (err: Error) => {
       if (err.message.includes('Camera is not active') || err.message.includes('OperationCanceledException')) return;
@@ -113,8 +112,6 @@ export function useLivePhotoCamera() {
     toggleNightMode: () => setNightMode((p) => !p),
     setTargetFps, setDurationSeconds, setZoom,
     flipCamera: () => { setZoom(1); setCameraReady(false); setFacing((p) => (p === 'back' ? 'front' : 'back')); },
-    handleCapture,
-    discardReview: () => setPendingCapture(null),
-    saveReview: handleSaveReview,
+    handleCapture, discardReview: () => setPendingCapture(null), saveReview: handleSaveReview,
   };
 }
