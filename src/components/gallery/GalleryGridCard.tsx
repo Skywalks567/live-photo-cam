@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import type { LivePhotoRecord } from '@/types/livePhoto';
 import { formatCardDate, formatDurationLabel } from '@/utils/galleryFormatters';
@@ -11,6 +11,7 @@ interface GalleryGridCardProps {
   selectionMode: boolean;
   onPress: () => void;
   onLongPress: () => void;
+  onToggleFavorite: () => void;
 }
 
 export function GalleryGridCard({
@@ -19,22 +20,28 @@ export function GalleryGridCard({
   selectionMode,
   onPress,
   onLongPress,
+  onToggleFavorite,
 }: GalleryGridCardProps) {
   return (
     <Pressable style={[styles.card, selected && styles.cardSelected]} onPress={onPress} onLongPress={onLongPress}>
       <Image source={{ uri: item.motionPhotoUri }} style={styles.image} contentFit="cover" />
       <View style={styles.topBadge}>
-        <Text style={styles.topBadgeText}>Live {formatDurationLabel(item.durationMs)}</Text>
+        <Ionicons name="radio-button-on" size={11} color="#bfdbfe" />
+        <Text style={styles.topBadgeText}>{formatDurationLabel(item.durationMs)}</Text>
       </View>
       {selectionMode ? (
         <View style={[styles.selectBadge, selected && styles.selectBadgeActive]}>
           {selected && <Ionicons name="checkmark" size={14} color="#0b1120" />}
         </View>
-      ) : item.isFavorite ? (
-        <View style={styles.favBadge}>
-          <Ionicons name="heart" size={13} color="#f43f5e" />
-        </View>
-      ) : null}
+      ) : (
+        <TouchableOpacity style={styles.favBadge} hitSlop={8} onPress={onToggleFavorite}>
+          <Ionicons
+            name={item.isFavorite ? 'heart' : 'heart-outline'}
+            size={14}
+            color={item.isFavorite ? '#f43f5e' : '#e2e8f0'}
+          />
+        </TouchableOpacity>
+      )}
       <View style={styles.bottomScrim}>
         <Text style={styles.title}>Live Moment</Text>
         <Text style={styles.date}>{formatCardDate(item.createdAt)}</Text>
@@ -59,6 +66,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 8,
     left: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 999,

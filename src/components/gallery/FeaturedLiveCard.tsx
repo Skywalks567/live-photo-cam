@@ -24,8 +24,8 @@ export function FeaturedLiveCard({ item, onPress, onLongPress, onToggleFavorite 
         <View style={styles.mediaBox}>
           <Image source={{ uri: item.motionPhotoUri }} style={styles.image} contentFit="cover" />
           <View style={styles.liveBadge}>
-            <Ionicons name="radio-button-on" size={11} color="#bfdbfe" />
-            <Text style={styles.liveBadgeText}>Live {formatDurationLabel(item.durationMs)}</Text>
+            <Ionicons name="radio-button-on" size={12} color="#bfdbfe" />
+            <Text style={styles.liveBadgeText}>{formatDurationLabel(item.durationMs)}</Text>
           </View>
           <View style={styles.playPill}>
             <Ionicons name="play" size={12} color="#0b1120" />

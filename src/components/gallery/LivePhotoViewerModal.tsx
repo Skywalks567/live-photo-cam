@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { VideoView } from 'expo-video';
 import { Alert, Animated, Modal, Pressable, Text, View } from 'react-native';
@@ -11,12 +12,14 @@ interface LivePhotoViewerModalProps {
   item: LivePhotoRecord | null;
   onClose: () => void;
   onDelete: (id: number) => void;
+  onToggleFavorite: (id: number) => void;
 }
 
 export function LivePhotoViewerModal({
   item,
   onClose,
   onDelete,
+  onToggleFavorite,
 }: LivePhotoViewerModalProps) {
   const { player, isPlayingLive, videoOpacity, startLivePlayback, stopLivePlayback } =
     useLivePhotoPlayer(item?.videoUri ?? null);
@@ -59,9 +62,16 @@ export function LivePhotoViewerModal({
             </Text>
           </View>
 
-          <Pressable style={styles.button} onPress={handleDelete}>
-            <Text style={[styles.buttonText, styles.deleteText]}>Hapus</Text>
-          </Pressable>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {item && (
+              <Pressable style={styles.button} onPress={() => onToggleFavorite(item.id)}>
+                <Ionicons name={item.isFavorite ? 'heart' : 'heart-outline'} size={18} color={item.isFavorite ? '#f43f5e' : '#f8fafc'} />
+              </Pressable>
+            )}
+            <Pressable style={styles.button} onPress={handleDelete}>
+              <Text style={[styles.buttonText, styles.deleteText]}>Delete</Text>
+            </Pressable>
+          </View>
         </View>
 
         <Pressable

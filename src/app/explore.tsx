@@ -44,20 +44,19 @@ export default function GalleryScreen() {
   const gridItems = selectionMode ? filtered : filtered.slice(1);
   const toggleSelect = (id: number) =>
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const handleToggleFavorite = (id: number) => {
+    const next = toggleLivePhotoFavorite(id);
+    setSelected((prev) => (prev && prev.id === id ? { ...prev, isFavorite: next } : prev));
+    loadPhotos();
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <GalleryHeader
-        totalCount={photos.length}
-        sizeLabel={sizeLabel}
-        selectedCount={selectedIds.length}
-        scanning={scanning}
-        activeFilter={activeFilter}
-        onSelectFilter={setActiveFilter}
-        onCancelSelection={clearSelection}
-        onBatchDelete={() => handleBatchDelete(selectedIds)}
-        onScanGallery={handleScanGallery}
-        onImportVideo={() => setShowImportModal(true)}
+        totalCount={photos.length} sizeLabel={sizeLabel} selectedCount={selectedIds.length}
+        scanning={scanning} activeFilter={activeFilter} onSelectFilter={setActiveFilter}
+        onCancelSelection={clearSelection} onBatchDelete={() => handleBatchDelete(selectedIds)}
+        onScanGallery={handleScanGallery} onImportVideo={() => setShowImportModal(true)}
       />
       <FlatList
         data={gridItems}
@@ -72,7 +71,7 @@ export default function GalleryScreen() {
                 item={featured}
                 onPress={() => setSelected(featured)}
                 onLongPress={() => toggleSelect(featured.id)}
-                onToggleFavorite={() => { toggleLivePhotoFavorite(featured.id); loadPhotos(); }}
+                onToggleFavorite={() => handleToggleFavorite(featured.id)}
               />
             )}
             {gridItems.length > 0 && (
@@ -94,11 +93,10 @@ export default function GalleryScreen() {
         ) : undefined}
         renderItem={({ item }) => (
           <GalleryGridCard
-            item={item}
-            selected={selectedIds.includes(item.id)}
-            selectionMode={selectionMode}
+            item={item} selected={selectedIds.includes(item.id)} selectionMode={selectionMode}
             onLongPress={() => toggleSelect(item.id)}
             onPress={() => (selectionMode ? toggleSelect(item.id) : setSelected(item))}
+            onToggleFavorite={() => handleToggleFavorite(item.id)}
           />
         )}
       />
@@ -110,7 +108,10 @@ export default function GalleryScreen() {
           </TouchableOpacity>
         </View>
       )}
-      <LivePhotoViewerModal item={selected} onClose={() => setSelected(null)} onDelete={async (id) => { await handleDeleteSingle(id); setSelected(null); }} />
+      <LivePhotoViewerModal
+        item={selected} onClose={() => setSelected(null)} onToggleFavorite={handleToggleFavorite}
+        onDelete={async (id) => { await handleDeleteSingle(id); setSelected(null); }}
+      />
       <VideoCoverPickerModal visible={showImportModal} onClose={() => setShowImportModal(false)} onImported={loadPhotos} />
     </SafeAreaView>
   );
