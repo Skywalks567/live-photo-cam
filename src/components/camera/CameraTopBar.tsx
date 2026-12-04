@@ -1,11 +1,10 @@
-import type { CameraType } from 'expo-camera';
 import { Pressable, Text, View } from 'react-native';
 
 import { cameraControlStyles as styles } from '@/components/camera/cameraControls.styles';
 import type { LiveDurationOption } from '@/types/livePhoto';
 
 interface CameraTopBarProps {
-  facing: CameraType;
+  facing: 'back' | 'front';
   torch: boolean;
   showGrid: boolean;
   durationSeconds: LiveDurationOption;
@@ -30,7 +29,7 @@ export function CameraTopBar({
           </Text>
         </Pressable>
         <View style={styles.ratioChip}>
-          <Text style={styles.ratioText}>9:16</Text>
+          <Text style={styles.ratioText}>16:9</Text>
         </View>
       </View>
 
@@ -49,4 +48,3 @@ export function CameraTopBar({
     </View>
   );
 }
-

@@ -1,42 +1,38 @@
-import { useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
 import * as MediaLibrary from 'expo-media-library';
 import { router } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  Camera,
+  useCameraPermission,
+  useMicrophonePermission,
+} from 'react-native-vision-camera';
 
 import { CameraBottomBar } from '@/components/camera/CameraControls';
 import { CameraTopBar } from '@/components/camera/CameraTopBar';
+import { CaptureReviewModal } from '@/components/camera/CaptureReviewModal';
 import { PermissionPrompt } from '@/components/camera/PermissionPrompt';
 import { ViewfinderOverlay } from '@/components/camera/ViewfinderOverlay';
 import { useLivePhotoCamera } from '@/hooks/useLivePhotoCamera';
 
-import { LiveCameraView } from '../../modules/motion-photo';
-
 export default function CameraScreen() {
-  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
-  const [micPermission, requestMicPermission] = useMicrophonePermissions();
+  const cameraPerm = useCameraPermission();
+  const micPerm = useMicrophonePermission();
   const [mediaPermission, requestMediaPermission] = MediaLibrary.usePermissions();
   const cam = useLivePhotoCamera();
 
   const requestAllPermissions = async () => {
-    await requestCameraPermission();
-    await requestMicPermission();
+    await cameraPerm.requestPermission();
+    await micPerm.requestPermission();
     await requestMediaPermission();
   };
 
-  if (!cameraPermission || !micPermission || !mediaPermission) {
-    return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color="#ffffff" />
-      </View>
-    );
+  if (!mediaPermission) {
+    return <View style={styles.centered}><ActivityIndicator size="large" color="#ffffff" /></View>;
   }
 
-  const allGranted =
-    cameraPermission.granted && micPermission.granted && mediaPermission.granted;
-  if (!allGranted) {
-    return <PermissionPrompt onRequestPermissions={requestAllPermissions} />;
-  }
+  const allGranted = cameraPerm.hasPermission && micPerm.hasPermission && mediaPermission.granted;
+  if (!allGranted) return <PermissionPrompt onRequestPermissions={requestAllPermissions} />;
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
@@ -53,14 +49,29 @@ export default function CameraScreen() {
 
       <View style={styles.viewfinderWrapper}>
         <View style={styles.viewfinderFrame}>
-          <LiveCameraView
-            style={styles.camera}
-            facing={cam.facing}
-            torch={cam.torch}
-            zoom={cam.zoom}
-            targetFps={cam.targetFps}
-            onCameraReady={cam.onCameraReady}
-          />
+          {cam.device ? (
+            <Camera
+              style={styles.camera}
+              device={cam.device}
+              isActive={cam.isActive && !cam.pendingCapture}
+              outputs={[cam.photoOutput, cam.videoOutput]}
+              constraints={[{ fps: cam.targetFps }]}
+              zoom={cam.zoom}
+              torchMode={
+                cam.cameraReady && cam.isActive && cam.torch && cam.facing === 'back'
+                  ? 'on'
+                  : undefined
+              }
+              enableNativeTapToFocusGesture={true}
+              resizeMode="cover"
+              onPreviewStarted={cam.onCameraReady}
+              onError={cam.onCameraError}
+            />
+          ) : (
+            <View style={styles.centered}>
+              <ActivityIndicator color="#bfdbfe" />
+            </View>
+          )}
           <ViewfinderOverlay
             showGrid={cam.showGrid}
             targetFps={cam.targetFps}
@@ -84,6 +95,13 @@ export default function CameraScreen() {
         onFlipCamera={cam.flipCamera}
         onOpenGallery={() => router.push('/explore')}
         onCapture={cam.handleCapture}
+      />
+
+      <CaptureReviewModal
+        capture={cam.pendingCapture}
+        saving={cam.savingReview}
+        onDiscard={cam.discardReview}
+        onSave={cam.saveReview}
       />
     </SafeAreaView>
   );

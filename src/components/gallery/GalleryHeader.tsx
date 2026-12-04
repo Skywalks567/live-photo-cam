@@ -10,6 +10,7 @@ interface GalleryHeaderProps {
   onCancelSelection: () => void;
   onBatchDelete: () => void;
   onScanGallery: () => void;
+  onImportVideo: () => void;
 }
 
 export function GalleryHeader({
@@ -19,6 +20,7 @@ export function GalleryHeader({
   onCancelSelection,
   onBatchDelete,
   onScanGallery,
+  onImportVideo,
 }: GalleryHeaderProps) {
   const selectionMode = selectedCount > 0;
 
@@ -39,15 +41,19 @@ export function GalleryHeader({
           <Text style={styles.deleteButtonText}>Hapus ({selectedCount})</Text>
         </Pressable>
       ) : (
-        <Pressable style={styles.scanButton} onPress={onScanGallery} disabled={scanning}>
-          {scanning ? (
-            <ActivityIndicator size="small" color="#0f172a" />
-          ) : (
-            <Text style={styles.scanText}>Pindai HP</Text>
-          )}
-        </Pressable>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          <Pressable style={styles.scanButton} onPress={onImportVideo}>
+            <Text style={styles.scanText}>+ Video</Text>
+          </Pressable>
+          <Pressable style={styles.scanButton} onPress={onScanGallery} disabled={scanning}>
+            {scanning ? (
+              <ActivityIndicator size="small" color="#0f172a" />
+            ) : (
+              <Text style={styles.scanText}>Pindai</Text>
+            )}
+          </Pressable>
+        </View>
       )}
     </View>
   );
 }
-

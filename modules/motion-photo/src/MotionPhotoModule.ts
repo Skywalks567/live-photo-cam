@@ -7,17 +7,11 @@ export interface CreateMotionPhotoOptions {
 
 export interface CreateMotionPhotoResult {
   uri: string;
-  videoUri?: string;
   totalBytes: number;
   videoBytes: number;
 }
 
 interface MotionPhotoNativeModule {
-  captureLivePhotoAsync(
-    durationMs: number,
-    outputPhotoUri: string,
-    outputVideoUri: string
-  ): Promise<CreateMotionPhotoResult>;
   trashMediaAssetsAsync(assetUris: string[]): Promise<boolean>;
   createMotionPhotoAsync(
     photoUri: string,
@@ -33,14 +27,6 @@ interface MotionPhotoNativeModule {
 }
 
 const MotionPhotoNative = requireNativeModule<MotionPhotoNativeModule>('MotionPhoto');
-
-export function captureLivePhotoAsync(
-  durationMs: number,
-  outputPhotoUri: string,
-  outputVideoUri: string
-): Promise<CreateMotionPhotoResult> {
-  return MotionPhotoNative.captureLivePhotoAsync(durationMs, outputPhotoUri, outputVideoUri);
-}
 
 export function trashMediaAssetsAsync(assetUris: string[]): Promise<boolean> {
   return MotionPhotoNative.trashMediaAssetsAsync(assetUris);

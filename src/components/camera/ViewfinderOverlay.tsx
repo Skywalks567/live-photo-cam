@@ -4,9 +4,9 @@ import { viewfinderStyles as styles } from '@/components/camera/viewfinderOverla
 import type { TargetFpsOption, ZoomPreset } from '@/types/livePhoto';
 
 const ZOOM_PRESETS: ZoomPreset[] = [
-  { label: '1x', value: 0 },
-  { label: '2x', value: 0.2 },
-  { label: '3x', value: 0.45 },
+  { label: '1x', value: 1 },
+  { label: '2x', value: 2 },
+  { label: '3x', value: 3 },
 ];
 
 interface ViewfinderOverlayProps {
@@ -36,7 +36,7 @@ export function ViewfinderOverlay({
       ) : null}
 
       <View style={styles.badge} pointerEvents="none">
-        <Text style={styles.badgeText}>CameraX • {targetFps}fps</Text>
+        <Text style={styles.badgeText}>VisionCamera • {targetFps}fps</Text>
       </View>
 
       <View style={styles.reticle} pointerEvents="none">
@@ -48,7 +48,7 @@ export function ViewfinderOverlay({
 
       <View style={styles.zoomPill}>
         {ZOOM_PRESETS.map((preset) => {
-          const active = Math.abs(zoom - preset.value) < 0.01;
+          const active = Math.abs(zoom - preset.value) < 0.05;
           return (
             <Pressable
               key={preset.label}

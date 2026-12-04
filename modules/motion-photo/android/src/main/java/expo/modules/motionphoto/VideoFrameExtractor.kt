@@ -42,7 +42,8 @@ internal object VideoFrameExtractor {
       val durationUs = (durationMs * 1000L).coerceAtLeast(0L)
       val targetUs = if (durationUs > 0L) requestedTimestampUs.coerceIn(0L, durationUs) else 0L
 
-      val bitmap = retriever.getFrameAtTime(targetUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+      val bitmap = retriever.getFrameAtTime(targetUs, MediaMetadataRetriever.OPTION_CLOSEST)
+        ?: retriever.getFrameAtTime(targetUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
         ?: retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
         ?: throw IllegalStateException("Failed to extract frame from video: ${videoFile.absolutePath}")
 

@@ -27,45 +27,10 @@ class MotionPhotoModule : Module() {
       }
     }
 
-    View(LiveCameraView::class) {
-      Events("onCameraReady")
-      Prop("facing") { view: LiveCameraView, facing: String -> view.setFacing(facing) }
-      Prop("torch") { view: LiveCameraView, torch: Boolean -> view.setTorch(torch) }
-      Prop("zoom") { view: LiveCameraView, zoom: Double -> view.setZoom(zoom) }
-      Prop("targetFps") { view: LiveCameraView, fps: Int -> view.setTargetFps(fps) }
-    }
-
-    AsyncFunction("captureLivePhotoAsync") {
-        durationMs: Long,
-        outputPhotoUri: String,
-        outputVideoUri: String,
-        promise: Promise ->
-      val view = LiveCameraView.activeInstance?.get()
-      if (view == null) {
-        promise.reject("ERR_NO_CAMERA", "LiveCameraView is not mounted", null)
-        return@AsyncFunction
-      }
-      view.captureLivePhoto(
-        durationMs = durationMs,
-        outputPhotoFile = resolveFile(outputPhotoUri, "outputPhotoUri"),
-        outputVideoFile = resolveFile(outputVideoUri, "outputVideoUri"),
-        promise = promise
-      )
-    }
-
     AsyncFunction("trashMediaAssetsAsync") { assetUris: List<String>, promise: Promise ->
-      val context = appContext.reactContext
-      if (context == null) {
-        promise.reject("ERR_NO_CONTEXT", "React context unavailable", null)
-        return@AsyncFunction
-      }
-      MediaTrashHelper.requestTrash(
-        context = context,
-        activity = appContext.currentActivity,
-        assetUris = assetUris,
-        promise = promise,
-        onPendingPromise = { pendingTrashPromise = it }
-      )
+      val ctx = appContext.reactContext
+        ?: return@AsyncFunction promise.reject("ERR_NO_CONTEXT", "React context unavailable", null)
+      MediaTrashHelper.requestTrash(ctx, appContext.currentActivity, assetUris, promise) { pendingTrashPromise = it }
     }
 
     AsyncFunction("createMotionPhotoAsync") {
@@ -73,11 +38,8 @@ class MotionPhotoModule : Module() {
       val opts = options ?: CreateMotionPhotoOptions()
       val photoFile = resolveExistingFile(photoUri, "photoUri")
       val videoFile = resolveExistingFile(videoUri, "videoUri")
-      val rawBytes = if (opts.matchVideoAspectRatio) {
-        val ratio = VideoFrameExtractor.readVideoAspectRatio(videoFile)
-        if (ratio != null && ratio > 0.0) ImageCropper.centerCropJpegIfNeeded(photoFile, ratio)
-        else photoFile.readBytes()
-      } else photoFile.readBytes()
+      val ratio = if (opts.matchVideoAspectRatio) VideoFrameExtractor.readVideoAspectRatio(videoFile) else null
+      val rawBytes = ImageCropper.centerCropAndEnhance(photoFile, ratio)
       return@AsyncFunction JpegXmpInjector.writeMotionPhotoFile(
         rawBytes, videoFile, resolveFile(outputUri, "outputUri"), opts.presentationTimestampUs
       )

@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { GalleryHeader } from '@/components/gallery/GalleryHeader';
 import { galleryScreenStyles as styles } from '@/components/gallery/galleryScreen.styles';
 import { LivePhotoViewerModal } from '@/components/gallery/LivePhotoViewerModal';
+import { VideoCoverPickerModal } from '@/components/gallery/VideoCoverPickerModal';
 import { scanDeviceMotionPhotos } from '@/services/galleryScanner';
 import { deleteLivePhoto, deleteLivePhotos, listLivePhotos } from '@/services/livePhotoStorage';
 import type { LivePhotoRecord } from '@/types/livePhoto';
@@ -16,17 +17,15 @@ export default function GalleryScreen() {
   const [selected, setSelected] = useState<LivePhotoRecord | null>(null);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [scanning, setScanning] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
 
   const selectionMode = selectedIds.length > 0;
   const loadPhotos = useCallback(() => setPhotos(listLivePhotos()), []);
 
   useFocusEffect(useCallback(() => { loadPhotos(); }, [loadPhotos]));
 
-  const toggleSelect = (id: number) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
+  const toggleSelect = (id: number) =>
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
   const handleScanGallery = async () => {
     if (scanning) return;
@@ -48,16 +47,11 @@ export default function GalleryScreen() {
   };
 
   const handleBatchDelete = () => {
-    const count = selectedIds.length;
-    Alert.alert(`Hapus ${count} Live Photo?`, 'Foto terpilih akan dihapus dari aplikasi dan galeri HP.', [
+    Alert.alert(`Hapus ${selectedIds.length} Live Photo?`, 'Foto terpilih akan dihapus dari aplikasi dan galeri HP.', [
       { text: 'Batal', style: 'cancel' },
       {
         text: 'Hapus', style: 'destructive',
-        onPress: async () => {
-          await deleteLivePhotos(selectedIds);
-          setSelectedIds([]);
-          loadPhotos();
-        },
+        onPress: async () => { await deleteLivePhotos(selectedIds); setSelectedIds([]); loadPhotos(); },
       },
     ]);
   };
@@ -71,6 +65,7 @@ export default function GalleryScreen() {
         onCancelSelection={() => setSelectedIds([])}
         onBatchDelete={handleBatchDelete}
         onScanGallery={handleScanGallery}
+        onImportVideo={() => setShowImportModal(true)}
       />
 
       {photos.length === 0 ? (
@@ -112,6 +107,12 @@ export default function GalleryScreen() {
         item={selected}
         onClose={() => setSelected(null)}
         onDelete={async (id) => { await deleteLivePhoto(id); setSelected(null); loadPhotos(); }}
+      />
+
+      <VideoCoverPickerModal
+        visible={showImportModal}
+        onClose={() => setShowImportModal(false)}
+        onImported={loadPhotos}
       />
     </SafeAreaView>
   );

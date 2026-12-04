@@ -6,53 +6,64 @@ import {
   listLivePhotos,
   removeLivePhotoRecord,
 } from '@/services/livePhotoDb';
-import { deleteLocalFiles, getLivePhotoDirectory } from '@/services/livePhotoFiles';
+import {
+  deleteLocalFiles,
+  getLivePhotoDirectory,
+  stageVideoFile,
+} from '@/services/livePhotoFiles';
 import type { LivePhotoRecord } from '@/types/livePhoto';
 
 import {
-  captureLivePhotoAsync,
+  createMotionPhotoAsync,
+  createMotionPhotoFromVideoAsync,
   trashMediaAssetsAsync,
 } from '../../modules/motion-photo';
 
 export { listLivePhotos };
 
-async function saveToGalleryAndDb(
-  outputPhotoUri: string,
-  storedVideoUri: string,
-  durationMs: number,
-  createdAt: number
+export interface SaveReviewedParams {
+  coverMode: 'photo' | 'frame';
+  photoUri: string;
+  videoUri: string;
+  coverTimeMs: number;
+  durationMs: number;
+}
+
+export async function saveReviewedLivePhoto(
+  params: SaveReviewedParams
 ): Promise<LivePhotoRecord> {
+  const timestamp = Date.now();
+  const baseName = `LIVE_${timestamp}`;
+  const storedVideo = stageVideoFile(params.videoUri, baseName);
+  const outputPhoto = new File(getLivePhotoDirectory(), `${baseName}.jpg`);
+
+  if (params.coverMode === 'photo') {
+    await createMotionPhotoAsync(params.photoUri, storedVideo.uri, outputPhoto.uri, {
+      presentationTimestampUs: 0,
+      matchVideoAspectRatio: true,
+    });
+  } else {
+    await createMotionPhotoFromVideoAsync(storedVideo.uri, outputPhoto.uri, {
+      presentationTimestampUs: Math.max(0, Math.round(params.coverTimeMs * 1000)),
+    });
+  }
+
   let mediaLibraryAssetId: string | null = null;
   const permission = await MediaLibrary.getPermissionsAsync();
   if (permission.granted) {
-    const asset = await MediaLibrary.Asset.create(outputPhotoUri);
+    const asset = await MediaLibrary.Asset.create(outputPhoto.uri);
     mediaLibraryAssetId = asset.id;
   }
 
   return insertLivePhotoRecord({
-    motionPhotoUri: outputPhotoUri,
-    videoUri: storedVideoUri,
+    motionPhotoUri: outputPhoto.uri,
+    videoUri: storedVideo.uri,
     mediaLibraryAssetId,
-    durationMs,
-    createdAt,
+    durationMs: Math.max(500, Math.round(params.durationMs)),
+    createdAt: timestamp,
   });
 }
 
-/** Captures a simultaneous CameraX Live Photo and saves it to gallery & SQLite. */
-export async function captureNativeLivePhoto(
-  durationMs = 2000
-): Promise<LivePhotoRecord> {
-  const timestamp = Date.now();
-  const baseName = `LIVE_${timestamp}`;
-  const dir = getLivePhotoDirectory();
-  const outputPhoto = new File(dir, `${baseName}.jpg`);
-  const outputVideo = new File(dir, `${baseName}.mp4`);
-
-  await captureLivePhotoAsync(durationMs, outputPhoto.uri, outputVideo.uri);
-  return saveToGalleryAndDb(outputPhoto.uri, outputVideo.uri, durationMs, timestamp);
-}
-
-/** Moves device gallery assets to Android Trash and deletes local app copies. */
 export async function deleteLivePhoto(id: number): Promise<void> {
   await deleteLivePhotos([id]);
 }
